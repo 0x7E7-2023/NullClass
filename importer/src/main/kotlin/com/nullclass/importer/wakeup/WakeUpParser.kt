@@ -308,9 +308,9 @@ object WakeUpParser {
             PeriodTimeDto(termId, index, start, end, sessionOf(start), updatedAt = 0L)
         }
 
-    /** "HH:mm" → 分钟数；不合法返回 null。 */
+    /** "HH:mm" / "HH：mm" → 分钟数；不合法返回 null。 */
     private fun parseHm(text: String?): Int? {
-        val m = Regex("""^\s*(\d{1,2}):(\d{2})\s*$""").matchEntire(text ?: return null) ?: return null
+        val m = Regex("""^\s*(\d{1,2})[:：](\d{2})\s*$""").matchEntire(text ?: return null) ?: return null
         val hour = m.groupValues[1].toIntOrNull() ?: return null
         val minute = m.groupValues[2].toIntOrNull() ?: return null
         if (hour !in 0..23 || minute !in 0..59) return null

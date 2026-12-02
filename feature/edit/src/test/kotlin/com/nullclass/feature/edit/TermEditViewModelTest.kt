@@ -23,6 +23,13 @@ class TermEditViewModelTest {
     }
 
     @Test
+    fun `时分分隔符支持中英文冒号`() {
+        assertEquals(8 * 60 + 5, TermEditViewModel.parseMinute("8:05"))
+        assertEquals(8 * 60 + 5, TermEditViewModel.parseMinute("8：05"))
+        assertEquals(MINUTES_PER_DAY, TermEditViewModel.parseMinute("24：00"))
+    }
+
+    @Test
     fun `认 24 点整，不认越界与垃圾`() {
         // 1440 是模型允许的上界（当天最后一刻），快速设定排到头时写出来的正是 24:00
         assertEquals(MINUTES_PER_DAY, TermEditViewModel.parseMinute("24:00"))

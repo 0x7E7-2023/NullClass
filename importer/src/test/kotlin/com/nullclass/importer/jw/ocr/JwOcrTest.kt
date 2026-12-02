@@ -44,6 +44,14 @@ class JwOcrTest {
     }
 
     @Test
+    fun `时间标注支持中英文冒号`() {
+        assertTrue(JwCourseTextParser.looksLikeTimeLabel("08:00"))
+        assertTrue(JwCourseTextParser.looksLikeTimeLabel("08：00"))
+        assertTrue(JwCourseTextParser.looksLikeTimeLabel("08：00-08：45"))
+        assertTrue(JwCourseTextParser.looksLikeTimeLabel("08:00-08：45"))
+    }
+
+    @Test
     fun `星期与教室识别`() {
         assertEquals(1, JwCourseTextParser.parseDayOfWeek("周一"))
         assertEquals(3, JwCourseTextParser.parseDayOfWeek("星期三"))

@@ -133,7 +133,7 @@ object JwPayloadCodec {
         prettyPrint = false
     }
 
-    private val TIME_REGEX = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)(:([0-5]\\d))?$")
+    private val TIME_REGEX = Regex("^([01]?\\d|2[0-3])[:：]([0-5]\\d)([:：]([0-5]\\d))?$")
 
     fun decode(raw: String): JwSchedulePayload {
         val payload = try {
@@ -252,7 +252,7 @@ object JwPayloadCodec {
         }
     }
 
-    /** "08:00" → 480。 */
+    /** "08:00" / "08：00" → 480。 */
     fun toMinutes(text: String): Int {
         val match = TIME_REGEX.matchEntire(text) ?: throw JwPackageException("不是合法时间：$text")
         val hour = match.groupValues[1].toInt()

@@ -610,9 +610,9 @@ object ShiguangParser {
         else -> 2
     }
 
-    /** "HH:mm" / "HH:mm:ss" → 分钟数；不合法返回 null。 */
+    /** "HH:mm" / "HH:mm:ss"（冒号可用全角）→ 分钟数；不合法返回 null。 */
     private fun parseHm(text: String?): Int? {
-        val m = Regex("""^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*$""").matchEntire(text ?: return null) ?: return null
+        val m = Regex("""^\s*(\d{1,2})[:：](\d{2})(?:[:：]\d{2})?\s*$""").matchEntire(text ?: return null) ?: return null
         val hour = m.groupValues[1].toIntOrNull() ?: return null
         val minute = m.groupValues[2].toIntOrNull() ?: return null
         if (hour !in 0..23 || minute !in 0..59) return null

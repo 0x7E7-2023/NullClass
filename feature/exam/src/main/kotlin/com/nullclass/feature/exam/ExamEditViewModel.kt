@@ -167,7 +167,7 @@ class ExamEditViewModel @Inject constructor(
 
 private fun parseMinute(value: String): Int? {
     if (value.isBlank()) return null
-    val parts = value.trim().split(":")
+    val parts = value.trim().split(':', '：')
     if (parts.size != 2) return null
     val hour = parts[0].toIntOrNull() ?: return null
     val minute = parts[1].toIntOrNull() ?: return null

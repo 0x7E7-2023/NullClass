@@ -384,7 +384,7 @@ class TermEditViewModel @Inject constructor(
         }
 
         /**
-         * "8:00"/"08:00" → 分钟数；不合法返回 null。
+         * "8:00"/"08:00"/"08：00" → 分钟数；不合法返回 null。
          *
          * 多认一个 "24:00"（= [MINUTES_PER_DAY]）：模型本来就允许 `endMinuteOfDay = 1440`
          * （当天最后一刻），`minuteLabel(1440)` 写出来正是这个串 —— 不认它，界面上显示得出的值
@@ -392,7 +392,7 @@ class TermEditViewModel @Inject constructor(
          * 它必然撞上「开始要早于结束」那一关。
          */
         internal fun parseMinute(text: String): Int? {
-            val regex = Regex("""^\s*(\d{1,2}):(\d{2})\s*$""")
+            val regex = Regex("""^\s*(\d{1,2})[:：](\d{2})\s*$""")
             val match = regex.matchEntire(text.trim()) ?: return null
             val hour = match.groupValues[1].toIntOrNull() ?: return null
             val minute = match.groupValues[2].toIntOrNull() ?: return null

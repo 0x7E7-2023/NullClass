@@ -190,6 +190,21 @@ class JwPayloadAndNormalizerTest {
     }
 
     @Test
+    fun `节次时间支持中文全角冒号`() {
+        val payload = JwPayloadCodec.decode(
+            """
+            {"specVersion":1,"kind":"schedule","terms":[{
+              "name":"T","firstDay":"2026-09-07","totalWeeks":10,
+              "periodTimes":[{"periodIndex":1,"start":"09：00","end":"09：45：00"}],
+              "courses":[]}]}
+            """.trimIndent(),
+        )
+        val document = JwScheduleNormalizer.normalize(payload, "x", now = 0L)
+        assertEquals(9 * 60, document.periodTimes.single().startMinuteOfDay)
+        assertEquals(9 * 60 + 45, document.periodTimes.single().endMinuteOfDay)
+    }
+
+    @Test
     fun `图片载荷不能直接归一化成课表`() {
         val payload = JwPayloadCodec.decode("""{"specVersion":1,"kind":"image","images":[{"data":"data:image/png;base64,AA"}]}""")
         assertFailsWith<JwPackageException> { JwScheduleNormalizer.normalize(payload, "x", now = 0L) }

@@ -84,6 +84,16 @@ class ShiguangParserTest {
     }
 
     @Test
+    fun `节次时间支持中文全角冒号`() {
+        val raw = sample()
+            .replace("\"08:00\"", "\"08：00\"")
+            .replace("\"08:45\"", "\"08：45\"")
+        val period = ShiguangParser.parse(raw).periodTimes.first { it.periodIndex == 1 }
+        assertEquals(8 * 60, period.startMinuteOfDay)
+        assertEquals(8 * 60 + 45, period.endMinuteOfDay)
+    }
+
+    @Test
     fun `样本解析 - 课程按「课名 + 老师」归并`() {
         val result = parseSample()
         assertEquals(listOf("高等数学A", "线性代数", "大学英语", "晨跑打卡"), result.courses.map { it.name })

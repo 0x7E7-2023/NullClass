@@ -53,6 +53,16 @@ class WakeUpParserTest {
     }
 
     @Test
+    fun `节次时间支持中文全角冒号`() {
+        val raw = sample()
+            .replace("\"startTime\":\"08:00\"", "\"startTime\":\"08：00\"")
+            .replace("\"endTime\":\"08:45\"", "\"endTime\":\"08：45\"")
+        val period = WakeUpParser.parse(raw).periodTimes.first { it.periodIndex == 1 }
+        assertEquals(8 * 60, period.startMinuteOfDay)
+        assertEquals(8 * 60 + 45, period.endMinuteOfDay)
+    }
+
+    @Test
     fun `样本解析 - 课程数去重为 6，安排数 7`() {
         val result = parseSample()
         assertEquals(6, result.courses.size)
