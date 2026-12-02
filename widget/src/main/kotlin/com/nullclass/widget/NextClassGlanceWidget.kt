@@ -164,7 +164,7 @@ private fun ColumnScope.NextClassDetailed(
             Spacer(GlanceModifier.height(4.dp))
             Text(timeRange, style = timeStyle, maxLines = 1)
             Spacer(GlanceModifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     ImageProvider(R.drawable.ic_widget_location),
                     contentDescription = null,
@@ -176,7 +176,7 @@ private fun ColumnScope.NextClassDetailed(
             }
         } else {
             Spacer(GlanceModifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(timeRange, style = timeStyle, maxLines = 1)
                 Spacer(GlanceModifier.width(8.dp))
                 Text(location, modifier = GlanceModifier.defaultWeight(), style = locationStyle, maxLines = 1)
@@ -218,7 +218,7 @@ private fun NextClassCompact(
                 ),
                 maxLines = 1,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (inProgress) {
                         context.getString(

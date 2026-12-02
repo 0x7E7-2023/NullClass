@@ -366,7 +366,7 @@ private fun CourseCard(
         if (layout.showDetails) {
             Column(GlanceModifier.defaultWeight()) {
                 Text(entry.placed.course.name, style = nameStyle, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (status != null && !wide) {
                         Text(status, style = statusStyle, maxLines = 1)
                         Spacer(GlanceModifier.width(6.dp))
