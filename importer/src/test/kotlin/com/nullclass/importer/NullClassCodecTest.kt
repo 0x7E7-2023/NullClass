@@ -136,4 +136,23 @@ class NullClassCodecTest {
         assertFailsWith<IllegalArgumentException> { NullClassCodec.decode("not a json") }
         assertFailsWith<IllegalArgumentException> { NullClassCodec.decode("{\"hello\":1}") }
     }
+
+    @Test
+    fun `解码时越界值夹住或丢弃`() {
+        val base = document()
+        val bad = base.copy(
+            terms = base.terms.map { it.copy(totalWeeks = 0, firstDayEpochDay = Long.MAX_VALUE) },
+            blocks = base.blocks.map { it.copy(startWeek = 0, endWeek = 45) } +
+                base.blocks.map { it.copy(startPeriod = 3, endPeriod = 2) },
+            periodTimes = base.periodTimes + PeriodTimeDto("t1", 2, 600, 0, 0, updatedAt = 2L),
+        )
+
+        val decoded = NullClassCodec.decode(NullClassCodec.encode(bad))
+
+        assertEquals(1, decoded.terms.single().totalWeeks)
+        assertEquals(1_000_000L, decoded.terms.single().firstDayEpochDay)
+        assertEquals(listOf(1 to 30), decoded.blocks.map { it.startWeek to it.endWeek })
+        assertEquals(base.periodTimes, decoded.periodTimes)
+    }
 }
+

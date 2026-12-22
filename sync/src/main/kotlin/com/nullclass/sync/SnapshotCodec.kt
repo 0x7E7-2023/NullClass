@@ -20,6 +20,7 @@ import com.nullclass.importer.PeriodTimeDto
 import com.nullclass.importer.ScheduleDocument
 import com.nullclass.importer.TermDto
 import com.nullclass.importer.TimetableDto
+import com.nullclass.importer.currentStamp
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,6 +39,9 @@ class SnapshotCodec @Inject constructor(
     private val periodTimeDao: PeriodTimeDao,
     private val settings: SyncSettingsRepository,
 ) {
+
+    /** 让一次读改写（dump → merge → apply）不被各仓库的写入插队。块内别碰 DataStore。 */
+    suspend fun <T> inTransaction(block: suspend () -> T): T = db.withTransaction { block() }
 
     /** 全量导出本地库（含墓碑）。deviceId 传 null 时取本机设备 ID。 */
     suspend fun dump(deviceId: String? = null, nowMillis: Long = System.currentTimeMillis()): ScheduleDocument =
@@ -100,13 +104,13 @@ internal fun TimetableDto.toEntity() = TimetableEntity(
 internal fun TermEntity.toDto() = TermDto(
     id = id, timetableId = timetableId, name = name, firstDayEpochDay = firstDayEpochDay,
     totalWeeks = totalWeeks, isCurrent = isCurrent, createdAt = createdAt, updatedAt = updatedAt,
-    deletedAt = deletedAt,
+    deletedAt = deletedAt, currentSince = currentSince,
 )
 
 internal fun TermDto.toEntity() = TermEntity(
     id = id, timetableId = timetableId, name = name, firstDayEpochDay = firstDayEpochDay,
     totalWeeks = totalWeeks, isCurrent = isCurrent, createdAt = createdAt, updatedAt = updatedAt,
-    deletedAt = deletedAt,
+    deletedAt = deletedAt, currentSince = currentStamp,
 )
 
 internal fun CourseEntity.toDto() = CourseDto(

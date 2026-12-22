@@ -137,6 +137,7 @@ class TermRepositoryImpl @Inject constructor(
                         createdAt = existing?.createdAt ?: now,
                         updatedAt = now,
                         isCurrent = existing?.isCurrent ?: false,
+                        currentSince = existing?.currentSince ?: 0L,
                     ),
                 )
             }
@@ -154,10 +155,10 @@ class TermRepositoryImpl @Inject constructor(
     }
 
     override fun observePeriodTimes(termId: String): Flow<List<PeriodTime>> =
-        periodTimeDao.observeByTerm(termId).map { list -> list.map { it.toModel() } }
+        periodTimeDao.observeByTerm(termId).map { list -> list.mapNotNull { it.toModelOrNull() } }
 
     override suspend fun getPeriodTimes(termId: String): List<PeriodTime> =
-        periodTimeDao.getByTerm(termId).map { it.toModel() }
+        periodTimeDao.getByTerm(termId).mapNotNull { it.toModelOrNull() }
 
     override suspend fun deleteTerm(termId: String) {
         val now = System.currentTimeMillis()

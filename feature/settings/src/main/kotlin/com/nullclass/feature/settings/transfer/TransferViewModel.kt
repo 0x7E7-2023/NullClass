@@ -673,20 +673,9 @@ class TransferViewModel @Inject constructor(
         UiTextException(UiText.Res(R.string.settings_transfer_no_term), "no current term")
 
     /**
-     * 信任边界：导入文档的墓碑会按 LWW 赢过本地同 id 记录（删除传播）。
-     * 统计「文件里带墓碑且本地确实存在同 id 活记录」的数量——正常外部导入
-     * 不会有针对本地活记录的定向墓碑，>0 几乎必然是异常/恶意文件，UI 必须醒目提示。
+     * 导入后本机会被删掉的记录数：文件自带的墓碑，加上同名学期对齐作废的课程、课块、考试。
+     * >0 时 UI 必须醒目提示。
      */
-    private suspend fun countPendingDeletions(document: ScheduleDocument): Int {
-        val local = codec.dump(deviceId = null)
-        fun <T> pending(imported: List<T>, localAlive: List<T>, id: (T) -> String, dead: (T) -> Boolean): Int {
-            val aliveIds = localAlive.filter { !dead(it) }.map(id).toSet()
-            return imported.count { dead(it) && id(it) in aliveIds }
-        }
-        return pending(document.timetables, local.timetables, { it.id }, { it.deletedAt != null }) +
-            pending(document.terms, local.terms, { it.id }, { it.deletedAt != null }) +
-            pending(document.courses, local.courses, { it.id }, { it.deletedAt != null }) +
-            pending(document.blocks, local.blocks, { it.id }, { it.deletedAt != null }) +
-            pending(document.exams, local.exams, { it.id }, { it.deletedAt != null })
-    }
+    private suspend fun countPendingDeletions(document: ScheduleDocument): Int =
+        syncManager.countImportDeletions(document)
 }

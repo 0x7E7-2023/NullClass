@@ -34,6 +34,6 @@ object NullClassCodec {
         if (document.formatVersion > ScheduleDocument.FORMAT_VERSION) {
             throw FutureVersionException(document.formatVersion, ScheduleDocument.FORMAT_VERSION)
         }
-        return document
+        return document.sanitized()
     }
 }

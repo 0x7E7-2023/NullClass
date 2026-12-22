@@ -203,7 +203,7 @@ class ImportAlignerTest {
         // 学期原地激活：本地那份不动（内容取导入侧），导入那份标成当前并推到 now
         assertEquals(local.terms, aligned.local.terms)
         assertEquals(
-            incoming.terms.single().copy(isCurrent = true, updatedAt = now),
+            incoming.terms.single().copy(isCurrent = true, updatedAt = now, currentSince = now),
             aligned.incoming.terms.single(),
         )
     }
@@ -338,8 +338,8 @@ class ImportAlignerTest {
     fun `教务导入只动当前课表的当前学期 - 别的课表的标记不碰`() {
         val local = doc(
             terms = listOf(
-                // mine 的时间戳与导入同刻：让位只能靠 activate 按课表清，不能靠归一化的时间戳
-                term("mine", isCurrent = true, name = "2025-2026学年2学期", updatedAt = now),
+                // mine 刚在导入前一刻被设为当前：让位靠导入学期的时间戳更大
+                term("mine", isCurrent = true, name = "2025-2026学年2学期", updatedAt = now - 1),
                 term("sis", isCurrent = true, name = "弟弟的学期", timetableId = "sibling"),
             ),
             timetables = listOf(
@@ -350,13 +350,6 @@ class ImportAlignerTest {
         val incoming = doc(terms = listOf(term("t2", name = "2026-2027学年1学期", firstDayEpochDay = 20800)))
 
         val aligned = ImportAligner.align(local, incoming, now, targetTimetableId = "tt")
-
-        // 让位必须是 activate 里按课表做的：此时本地旧学期的时间戳与导入同刻，归一化帮不上忙
-        assertFalse(
-            aligned.local.terms.single { it.id == "mine" }.isCurrent,
-            "同课表里上一次导入的学期没让位",
-        )
-        assertEquals(true, aligned.local.terms.single { it.id == "sis" }.isCurrent, "别的课表的不该动")
 
         val merged = SyncEngine.merge(aligned.local, aligned.incoming, now, activeTimetableId = "tt")
 

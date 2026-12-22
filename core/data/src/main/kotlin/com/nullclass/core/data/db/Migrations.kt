@@ -138,3 +138,15 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         )
     }
 }
+
+/**
+ * v8 → v9：`terms` 加 `currentSince`（何时被设为当前学期）。
+ * 旧版本切换当前学期时刷新的是 updatedAt，存量当前学期拿它顶上，其余为 0。
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `terms` ADD COLUMN `currentSince` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE `terms` SET `currentSince` = `updatedAt` WHERE `isCurrent` = 1")
+    }
+}

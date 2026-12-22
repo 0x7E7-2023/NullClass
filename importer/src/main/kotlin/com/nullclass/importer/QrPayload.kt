@@ -67,8 +67,8 @@ object QrPayload {
     }
 
     fun decode(payload: String): ScheduleDocument = when {
-        payload.startsWith(PREFIX_V3) -> decodeV3(payload.removePrefix(PREFIX_V3))
-        payload.startsWith(PREFIX_V2) -> decodeV2(payload.removePrefix(PREFIX_V2))
+        payload.startsWith(PREFIX_V3) -> decodeV3(payload.removePrefix(PREFIX_V3)).sanitized()
+        payload.startsWith(PREFIX_V2) -> decodeV2(payload.removePrefix(PREFIX_V2)).sanitized()
         payload.startsWith(PREFIX_V1) -> decodeV1(payload.removePrefix(PREFIX_V1))
         else -> throw ScheduleFileException(ScheduleFileError.QR_NOT_NULLCLASS)
     }
@@ -91,7 +91,8 @@ object QrPayload {
         val courseIds = courses.map { it.id }.toSet()
         return document.copy(
             timetables = listOfNotNull(timetable),
-            terms = listOf(term),
+            // 「何时设为当前」是分享者自己的状态，不带走（码也能小一点）
+            terms = listOf(term.copy(currentSince = null)),
             courses = courses,
             blocks = document.blocks.filter {
                 it.deletedAt == null && it.termId == term.id && it.courseId in courseIds

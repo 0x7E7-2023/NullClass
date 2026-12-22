@@ -212,8 +212,8 @@ class SyncEngineTest {
         val currents = merged.terms.filter { it.isCurrent }
         assertEquals(1, currents.size)
         assertEquals("b", currents.single().id)
-        // 被清除的 a 应 bump updatedAt 让其他设备收敛
-        assertTrue(merged.terms.first { it.id == "a" }.updatedAt == now)
+        // 只改标记，内容时间戳不动
+        assertEquals(100, merged.terms.first { it.id == "a" }.updatedAt)
     }
 
     @Test
@@ -264,8 +264,8 @@ class SyncEngineTest {
 
         val currentByTimetable = merged.terms.filter { it.isCurrent }.associate { it.timetableId to it.id }
         assertEquals(mapOf("A" to "a2", "B" to "b1"), currentByTimetable)
-        // 被清掉的 a1 bump updatedAt 收敛到其他设备
-        assertEquals(now, merged.terms.first { it.id == "a1" }.updatedAt)
+        // 清标记不动内容时间戳
+        assertEquals(100, merged.terms.first { it.id == "a1" }.updatedAt)
     }
 
     @Test

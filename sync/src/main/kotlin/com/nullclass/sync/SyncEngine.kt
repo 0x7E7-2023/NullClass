@@ -8,6 +8,7 @@ import com.nullclass.importer.PeriodTimeDto
 import com.nullclass.importer.ScheduleDocument
 import com.nullclass.importer.TermDto
 import com.nullclass.importer.TimetableDto
+import com.nullclass.importer.currentStamp
 
 /**
  * 同步合并引擎（纯函数，无 IO，可单测）。
@@ -22,7 +23,8 @@ import com.nullclass.importer.TimetableDto
  *    再不行落到 [activeTimetableId]；合并后**活学期必须挂在活课表上**，
  *    否则改挂到目标课表——数据在、界面上进不去等于静默丢数据
  *  - 合并后归一化 isCurrent，**按课表分组**：每张课表各留一个当前学期
- *    （全局只留一个的话，别的课表的当前学期会被清掉）
+ *    （全局只留一个的话，别的课表的当前学期会被清掉），取「被设为当前」时间戳
+ *    （[TermDto.currentStamp]，与内容的 updatedAt 无关）最大的那个
  */
 object SyncEngine {
 
@@ -62,9 +64,14 @@ object SyncEngine {
             }
         }
 
+        // 「何时被设为当前」独立于内容的 LWW：两侧取大
+        val stamps = HashMap<String, Long>()
+        (local.terms + resolvedRemote).forEach { stamps.merge(it.id, it.currentStamp, ::maxOf) }
+
         val mergedTerms = mergeByKey(local.terms, resolvedRemote, key = { it.id }, updatedAt = { it.updatedAt })
+            .map { it.copy(currentSince = stamps.getValue(it.id)) }
             .let { rehomeOrphans(it, liveIds = liveTimetables.map { it.id }.toSet(), target = target) }
-            .let { normalizeCurrent(it, now) }
+            .let(::normalizeCurrent)
 
         return ScheduleDocument(
             formatVersion = maxOf(local.formatVersion, remote.formatVersion),
@@ -138,36 +145,17 @@ object SyncEngine {
 
     /**
      * 归一化当前学期标记，**按课表分组**（每张课表各留一个）：
-     *  - 同组多个 isCurrent=true → 保留 updatedAt 最新，其余清除
-     *  - 同组无 isCurrent=true 且有未删学期 → 激活开学日最新的未删学期
-     * 被改动的学期 bump updatedAt 为 [now]，保证标记收敛到其他设备。
-     * 只改有变化的记录，且保持列表原有顺序。
+     * 取 currentSince 最大的未删学期；都没设过时激活开学日最新的那个。
+     * 只改标记、不动 updatedAt（它决定整条学期与节次表的 LWW）。
      */
-    private fun normalizeCurrent(terms: List<TermDto>, now: Long): List<TermDto> {
-        // termId → (是否设为当前)。墓碑学期不参与（与单课表时代的语义一致）
-        val toSetCurrent = HashSet<String>()
-        val toClearCurrent = HashSet<String>()
-        terms.groupBy { it.timetableId }.forEach { (_, group) ->
-            val alive = group.filter { it.deletedAt == null }
-            val current = alive.filter { it.isCurrent }
-            when {
-                current.size > 1 -> {
-                    val keep = current.maxBy { it.updatedAt }
-                    current.forEach { if (it.id != keep.id) toClearCurrent.add(it.id) }
-                }
-
-                current.isEmpty() && alive.isNotEmpty() -> {
-                    alive.maxBy { it.firstDayEpochDay }.let { toSetCurrent.add(it.id) }
-                }
-            }
-        }
-        if (toSetCurrent.isEmpty() && toClearCurrent.isEmpty()) return terms
-        return terms.map { term ->
-            when (term.id) {
-                in toSetCurrent -> term.copy(isCurrent = true, updatedAt = now)
-                in toClearCurrent -> term.copy(isCurrent = false, updatedAt = now)
-                else -> term
-            }
-        }
+    private fun normalizeCurrent(terms: List<TermDto>): List<TermDto> {
+        // 墓碑学期不参与
+        val currentIds = terms.filter { it.deletedAt == null }.groupBy { it.timetableId }.values.map { alive ->
+            val marked = alive.filter { it.currentStamp > 0 }
+            val keep = marked.maxWithOrNull(compareBy({ it.currentStamp }, { it.id }))
+                ?: alive.maxWith(compareBy({ it.firstDayEpochDay }, { it.id }))
+            keep.id
+        }.toSet()
+        return terms.map { if (it.deletedAt == null) it.copy(isCurrent = it.id in currentIds) else it }
     }
 }

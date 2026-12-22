@@ -1,8 +1,11 @@
 package com.nullclass.sync
 
+import com.nullclass.core.model.DefaultTimetable
 import com.nullclass.importer.BlockDto
 import com.nullclass.importer.ImportProvenance
 import com.nullclass.importer.ScheduleDocument
+import com.nullclass.importer.currentStamp
+import java.util.UUID
 
 /**
  * 导入对齐：把「同名学期」认成同一个学期，避免每次重新导入都复制一份课表。
@@ -74,7 +77,12 @@ object ImportAligner {
                 term
             } else {
                 termIdMap[term.id] = match.id
-                term.copy(id = match.id, createdAt = match.createdAt, isCurrent = match.isCurrent)
+                term.copy(
+                    id = match.id,
+                    createdAt = match.createdAt,
+                    isCurrent = match.isCurrent,
+                    currentSince = match.currentStamp,
+                )
             }
         }
         if (termIdMap.isEmpty()) {
@@ -188,18 +196,11 @@ object ImportAligner {
     }
 
     /**
-     * 把这次导入的学期标成当前学期（[activationId]；null = 不动标记）。
+     * 把这次导入的学期标成当前学期（[activationId]；null = 不动标记）。只改 incoming 一侧：
+     *  - `currentSince` = [now]：归一化按它挑当前学期，同课表的旧当前学期自然让位；
+     *  - `updatedAt` = [now]：**内容也取自这次导入**（「一键刷新」纠正的开学日 / 总周数才写得进去）。
      *
-     * 两边都改，但各自只做一件最小的事：
-     *  - incoming 侧：该学期标成当前、`updatedAt` 推到 [now]——它因此赢下 LWW，**内容也一并
-     *    取自这次导入**（「一键刷新」纠正的开学日 / 总周数才写得进去）；并发导入时这也是
-     *    「谁后导入谁作数」的确定性裁决；
-     *  - local 侧：同一张课表里**别的**当前学期让位（清标记 + bump 时间戳）。不让位的话合并
-     *    结果里会有两个 `isCurrent`，归一化按 `updatedAt` 挑「最后动过的一个」，而那正是被
-     *    清掉的那个，标记会反着落回旧学期。
-     *
-     * [activationId] 在两边是同一个值（同名对齐时它已经是本地那份的 id），所以 local 侧那份
-     * **一个字节都不许动**：`SyncEngine.mergeByKey` 相等取本地，一旦 bump 了本地时间戳，
+     * 本地那份一个字节都不许动：`SyncEngine.mergeByKey` 相等取本地，一旦 bump 了本地时间戳，
      * 导入的内容就永远进不来。
      */
     private fun activate(
@@ -207,35 +208,32 @@ object ImportAligner {
         incoming: ScheduleDocument,
         activationId: String?,
         now: Long,
-    ): Aligned {
-        if (activationId == null) return Aligned(local, incoming)
+    ): Aligned = Aligned(
+        local = local,
+        incoming = incoming.copy(
+            terms = incoming.terms.map {
+                if (it.id == activationId) it.copy(isCurrent = true, updatedAt = now, currentSince = now) else it
+            },
+        ),
+    )
 
-        val localActive = local.terms.firstOrNull { it.id == activationId }
-        val incomingActive = incoming.terms.firstOrNull { it.id == activationId }
-        // 名字对齐时该学期在 local 侧不存在（本地的同名学期另有 id），只能从 incoming 取归属
-        val scope = (localActive ?: incomingActive)?.timetableId.orEmpty()
-        val localTerms = local.terms.map { term ->
-            if (term.isCurrent && term.deletedAt == null && term.timetableId == scope &&
-                term.id != activationId
-            ) {
-                term.copy(isCurrent = false, updatedAt = now)
-            } else {
-                term
-            }
-        }
-        val incomingTerms = incoming.terms.map { term ->
-            if (term.id == activationId) {
-                term.copy(isCurrent = true, updatedAt = now)
-            } else if (term.isCurrent && term.timetableId == scope) {
-                term.copy(isCurrent = false, updatedAt = now) // 见 KDoc：这张课表只留一个当前
-            } else {
-                term
-            }
-        }
-
-        return Aligned(
-            local = local.copy(terms = localTerms),
-            incoming = incoming.copy(terms = incomingTerms),
+    /**
+     * v2 升级上来的用户课表 id 都是 [DefaultTimetable.ID]，导入别人的备份会把两人的课表按 id 合成一张。
+     * 该课表下学期 id 毫无重合 = 别人的数据：换成由对方 deviceId 推出的固定 id
+     * （同一份文件重复导入收敛到同一张课表）。有重合是同一用户的多台设备，照常合并。
+     * 只用于文件导入，WebDAV 同步不经过这里。
+     */
+    fun separateForeignTimetable(local: ScheduleDocument, incoming: ScheduleDocument): ScheduleDocument {
+        val shared = DefaultTimetable.ID
+        if (ImportProvenance.isFreshIdImport(incoming.deviceId) || incoming.deviceId == local.deviceId) return incoming
+        if (local.timetables.none { it.id == shared } || incoming.timetables.none { it.id == shared }) return incoming
+        val theirs = incoming.terms.filter { it.timetableId == shared }.map { it.id }.toSet()
+        val mine = local.terms.filter { it.timetableId == shared }.map { it.id }.toSet()
+        if (theirs.isEmpty() || theirs.any { it in mine }) return incoming
+        val separate = UUID.nameUUIDFromBytes("timetable:${incoming.deviceId}".toByteArray()).toString()
+        return incoming.copy(
+            timetables = incoming.timetables.map { if (it.id == shared) it.copy(id = separate) else it },
+            terms = incoming.terms.map { if (it.timetableId == shared) it.copy(timetableId = separate) else it },
         )
     }
 

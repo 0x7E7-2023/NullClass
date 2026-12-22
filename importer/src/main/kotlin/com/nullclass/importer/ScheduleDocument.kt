@@ -1,5 +1,7 @@
 package com.nullclass.importer
 
+import com.nullclass.core.model.MAX_TOTAL_WEEKS
+import com.nullclass.core.model.MINUTES_PER_DAY
 import kotlinx.serialization.Serializable
 
 /**
@@ -81,7 +83,16 @@ data class TermDto(
     val deletedAt: Long? = null,
     /** 所属课表 id；空串 = 旧版本写的（归属解析见 SyncEngine）。放在末尾让既有按位构造不破。 */
     val timetableId: String = "",
+    /**
+     * 何时被设为当前学期（与内容的 [updatedAt] 分开，切换当前学期不该让整条学期和节次表在 LWW 里胜出）。
+     * 0 = 从未设过；null = 旧版本写的快照没有这个字段，读取一律走 [currentStamp]。
+     */
+    val currentSince: Long? = null,
 )
+
+/** 旧版本切换当前学期时刷新的是 updatedAt，所以缺字段的当前学期拿它顶上。 */
+val TermDto.currentStamp: Long
+    get() = currentSince ?: if (isCurrent) updatedAt else 0L
 
 @Serializable
 data class CourseDto(
@@ -149,4 +160,41 @@ data class ManifestDto(
     val deviceId: String,
     val generatedAt: Long,
     val rev: Long,
+)
+
+/** 能让 LocalDate 运算和换算毫秒都不溢出的日期范围（epoch day，约公元前 768 年到 4707 年）。 */
+private val SAFE_EPOCH_DAYS = -1_000_000L..1_000_000L
+
+/**
+ * 把文档收拾到领域模型 init 能接受的范围。文件、二维码、远端快照和第三方导入都是外部数据，
+ * 越界值一旦写库，每次读取都会抛异常。
+ *
+ * 学期只夹不丢（丢了整学期课程就没了）；课块周次先夹，仍不合法才丢。
+ */
+fun ScheduleDocument.sanitized(): ScheduleDocument = copy(
+    terms = terms.map {
+        it.copy(
+            totalWeeks = it.totalWeeks.coerceIn(1, MAX_TOTAL_WEEKS),
+            firstDayEpochDay = it.firstDayEpochDay.coerceIn(SAFE_EPOCH_DAYS),
+        )
+    },
+    blocks = blocks.mapNotNull { block ->
+        val startWeek = block.startWeek.coerceIn(1, MAX_TOTAL_WEEKS)
+        val endWeek = block.endWeek.coerceIn(1, MAX_TOTAL_WEEKS)
+        block.copy(startWeek = startWeek, endWeek = endWeek).takeIf {
+            startWeek <= endWeek && block.dayOfWeek in 1..7 &&
+                block.startPeriod >= 1 && block.startPeriod <= block.endPeriod
+        }
+    },
+    periodTimes = periodTimes.filter {
+        it.periodIndex >= 1 && it.startMinuteOfDay >= 0 && it.endMinuteOfDay <= MINUTES_PER_DAY &&
+            it.startMinuteOfDay < it.endMinuteOfDay
+    },
+    exams = exams.map {
+        it.copy(
+            dateEpochDay = it.dateEpochDay.coerceIn(SAFE_EPOCH_DAYS),
+            startMinuteOfDay = it.startMinuteOfDay?.takeIf { m -> m in 0 until MINUTES_PER_DAY },
+            endMinuteOfDay = it.endMinuteOfDay?.takeIf { m -> m in 0..MINUTES_PER_DAY },
+        )
+    },
 )

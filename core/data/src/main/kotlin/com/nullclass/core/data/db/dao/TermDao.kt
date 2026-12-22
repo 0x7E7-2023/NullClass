@@ -62,7 +62,8 @@ interface TermDao {
     @Query("UPDATE terms SET isCurrent = 0 WHERE isCurrent = 1 AND timetableId = :timetableId")
     suspend fun clearCurrent(timetableId: String)
 
-    @Query("UPDATE terms SET isCurrent = 1, updatedAt = :now WHERE id = :termId")
+    // 不动 updatedAt：它决定整条学期与节次表的 LWW，切换当前学期不算编辑内容
+    @Query("UPDATE terms SET isCurrent = 1, currentSince = :now WHERE id = :termId")
     suspend fun markCurrent(termId: String, now: Long)
 
     @Query(

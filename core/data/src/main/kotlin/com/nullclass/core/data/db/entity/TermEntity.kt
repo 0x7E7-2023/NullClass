@@ -24,4 +24,6 @@ data class TermEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
+    /** 何时被设为当前学期，跨设备决定「当前学期是哪个」；0 = 从未设过。 */
+    val currentSince: Long = 0L,
 )
