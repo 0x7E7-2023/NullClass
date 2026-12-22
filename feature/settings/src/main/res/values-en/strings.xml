@@ -519,6 +519,7 @@
     </plurals>
     <string name="settings_jw_review_defaults">The term name and start date were filled in automatically. You can change them in “Terms” after importing.</string>
     <string name="settings_jw_review_warn">Please check the following carefully:</string>
+    <string name="settings_jw_review_first_image_only">There are %1$d timetable images and only the first was read. Please check that no courses are missing.</string>
     <string name="settings_jw_review_hint">The result is based on table positions, so a whole row may be shifted. After importing, spot-check a few courses in the timetable.</string>
     <!-- Appended directly after the course name, hence the leading space inside the quotes -->
     <string name="settings_jw_review_block">" (%1$s, P%2$d–%3$d)"</string>

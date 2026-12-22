@@ -495,6 +495,7 @@
     </plurals>
     <string name="settings_jw_review_defaults">学期名と学期の開始日は自動で入力されています。インポート後に「学期の管理」で変更できます。</string>
     <string name="settings_jw_review_warn">以下の内容を重点的に確認してください：</string>
+    <string name="settings_jw_review_first_image_only">時間割の画像は%1$d枚ありますが、認識したのは1枚目のみです。授業に漏れがないか確認してください。</string>
     <string name="settings_jw_review_hint">認識結果は表内の位置をもとに作成されているため、行全体がずれることがあります。インポート後、時間割でいくつかの授業の時間を確認してください。</string>
     <!-- Appended directly after the course name -->
     <string name="settings_jw_review_block">（%1$s %2$d-%3$d限）</string>

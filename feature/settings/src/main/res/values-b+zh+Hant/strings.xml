@@ -496,6 +496,7 @@
     </plurals>
     <string name="settings_jw_review_defaults">學期名稱與開學日期為自動填寫，匯入後可在「學期管理」中修改。</string>
     <string name="settings_jw_review_warn">請重點核對以下內容：</string>
+    <string name="settings_jw_review_first_image_only">課表圖片共 %1$d 張，本次僅辨識第一張，請核對課程是否齊全。</string>
     <string name="settings_jw_review_hint">識別結果是根據表格位置產生的，可能出現整行錯位。匯入後請在課表中抽查幾個課程的時間。</string>
     <string name="settings_jw_review_block">（%1$s 第 %2$d-%3$d 節）</string>
     <string name="settings_jw_review_confirm">確認匯入</string>

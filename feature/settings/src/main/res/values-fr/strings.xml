@@ -548,6 +548,7 @@
     </plurals>
     <string name="settings_jw_review_defaults">Le nom du semestre et la date de début ont été renseignés automatiquement. Vous pourrez les modifier dans «&#160;Semestres&#160;» après l’import.</string>
     <string name="settings_jw_review_warn">Vérifiez attentivement les éléments suivants&#160;:</string>
+    <string name="settings_jw_review_first_image_only">Seule la première des %1$d images de l’emploi du temps a été analysée. Vérifiez qu’aucun cours ne manque.</string>
     <string name="settings_jw_review_hint">Le résultat est établi d’après la position dans le tableau&#160;; une ligne entière peut être décalée. Après l’import, contrôlez l’horaire de quelques cours dans l’emploi du temps.</string>
     <!-- Appended directly after the course name, hence the leading space inside the quotes -->
     <string name="settings_jw_review_block">" (%1$s, P%2$d–%3$d)"</string>

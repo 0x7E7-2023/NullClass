@@ -492,6 +492,7 @@
     </plurals>
     <string name="settings_jw_review_defaults">학기 이름과 개강일은 자동으로 입력되었으며, 가져온 후 ‘학기 관리’에서 수정할 수 있습니다.</string>
     <string name="settings_jw_review_warn">다음 내용을 꼼꼼히 확인하세요:</string>
+    <string name="settings_jw_review_first_image_only">시간표 이미지 %1$d장 중 첫 번째만 인식했습니다. 빠진 수업이 없는지 확인하세요.</string>
     <string name="settings_jw_review_hint">인식 결과는 표의 위치를 바탕으로 만들어져 행 전체가 어긋날 수 있습니다. 가져온 후 시간표에서 몇 개 강의의 시간을 확인해 보세요.</string>
     <!-- Appended directly after the course name -->
     <string name="settings_jw_review_block">(%1$s %2$d~%3$d교시)</string>

@@ -150,6 +150,7 @@ fun JwWebViewStep(
     var autoTriggered by remember { mutableStateOf(false) }
     var ocrEnabled by remember { mutableStateOf(false) }
     var ocrReview by remember { mutableStateOf<JwOcrBuildResult?>(null) }
+    var ocrImageCount by remember { mutableStateOf(1) }
     var scriptBridge by remember { mutableStateOf<JwScriptBridge?>(null) }
     // 提问弹窗的状态由界面持有（桥写、界面读），答完再回填给脚本
     val askState = remember { MutableStateFlow<JwAskRequest?>(null) }
@@ -250,7 +251,7 @@ fun JwWebViewStep(
                                 firstDayEpochDay = LocalDate.now()
                                     .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                                     .toEpochDay(),
-                                totalWeeks = 20,
+                                totalWeeks = JwOcrScheduleBuilder.inferTotalWeeks(table),
                                 warnings = payload.warnings,
                             )
                             if (built.payload.terms.single().courses.isEmpty()) {
@@ -265,6 +266,7 @@ fun JwWebViewStep(
                                     ),
                                 )
                             } else {
+                                ocrImageCount = payload.images.size
                                 ocrReview = built
                                 status = UiText.Res(R.string.settings_jw_ocr_done)
                                 lastErrorLog = null
@@ -276,6 +278,7 @@ fun JwWebViewStep(
                         // 通用适配器：适配器已把页面量成「文字 + 坐标」，这里走与 OCR 完全相同的
                         // 表格结构层。文字是精确的，没有识别误差。
                         status = UiText.Res(R.string.settings_jw_ocr_building)
+                        ocrImageCount = 1
                         ocrReview = buildBoxesReview(context, adapter, view.title, payload)
                         status = UiText.Res(R.string.settings_jw_structure_done)
                         lastErrorLog = null
@@ -547,6 +550,7 @@ fun JwWebViewStep(
     ocrReview?.let { review ->
         OcrReviewDialog(
             review = review,
+            imageCount = ocrImageCount,
             onConfirm = {
                 val document = JwScheduleNormalizer.normalize(
                     payload = review.payload,
@@ -628,6 +632,7 @@ private fun pageTermName(context: Context, adapter: JwAdapter, title: String?): 
 @Composable
 private fun OcrReviewDialog(
     review: JwOcrBuildResult,
+    imageCount: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -674,6 +679,14 @@ private fun OcrReviewDialog(
                             )
                         },
                         style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (imageCount > 1) {
+                    Text(
+                        stringResource(R.string.settings_jw_review_first_image_only, imageCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
                 if (review.issues.isNotEmpty()) {

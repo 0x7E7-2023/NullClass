@@ -497,6 +497,7 @@
     </plurals>
     <string name="settings_jw_review_defaults">学期名称与开学日期为自动填写，导入后可在「学期管理」中修改。</string>
     <string name="settings_jw_review_warn">请重点核对以下内容：</string>
+    <string name="settings_jw_review_first_image_only">课表图片共 %1$d 张，本次仅识别第一张，请核对课程是否齐全。</string>
     <string name="settings_jw_review_hint">识别结果是根据表格位置生成的，可能出现整行错位。导入后请在课表中抽查几门课程的时间。</string>
     <string name="settings_jw_review_block">（%1$s 第 %2$d-%3$d 节）</string>
     <string name="settings_jw_review_confirm">确认导入</string>
