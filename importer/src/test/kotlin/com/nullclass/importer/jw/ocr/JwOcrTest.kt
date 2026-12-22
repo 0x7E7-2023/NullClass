@@ -185,6 +185,50 @@ class JwOcrTest {
     }
 
     @Test
+    fun `单双周只认紧贴周次的标记`() {
+        fun types(text: String) = JwCourseTextParser.parseWeekSpecs(text).map { it.weekType }
+        listOf("1-16周(单)", "1-16周（单周）", "1-16周[单]", "1-16单周", "1-16周单", "1-16(单周)", "1-16(单)周",
+            "单周 1-16周", "(单)1-16周", "1-16周 单周", "1-16周,单周", "1-16周 单周 3-4节", "1-16周，(单)", "周次 1-16 单周")
+            .forEach { assertEquals(listOf("ODD"), types(it), it) }
+        listOf("1-16周,双创楼101", "1-16周 单片机室", "1-16周(单双周)", "1-16周 张单,双语楼")
+            .forEach { assertEquals(listOf("ALL"), types(it), it) }
+        assertEquals(listOf("ODD", "EVEN"), types("(单)1-8周,(双)9-16周"))
+        assertEquals(listOf("ODD", "EVEN"), types("(单)1-8周(双)9-16周"))
+        assertEquals(listOf("ODD", "EVEN"), types("1-8周(单),9-16周(双)"))
+        assertEquals(listOf("ODD", "ALL"), types("1-8周(单)9-16周"))
+        assertEquals(listOf("ALL", "ODD"), types("1-8周,单周9-16周"))
+    }
+
+    @Test
+    fun `节次数字与课名里的英文不当星期`() {
+        assertNull(JwCourseTextParser.parseDayInLine("1-16周 3-4节"))
+        assertNull(JwCourseTextParser.parseDayInLine("2-5周 1-2节"))
+        assertNull(JwCourseTextParser.parseDayInLine("Money and Banking"))
+        assertNull(JwCourseTextParser.parseDayOfWeek("Satellite"))
+        assertEquals(3, JwCourseTextParser.parseDayInLine("1-16周 周三"))
+        assertEquals(3, JwCourseTextParser.parseDayInLine("星期3"))
+        assertEquals(1, JwCourseTextParser.parseDayOfWeek("Mon."))
+        assertEquals(4, JwCourseTextParser.parseDayOfWeek("THURS"))
+    }
+
+    @Test
+    fun `时间兜底定行不沿用零星认出的节次号`() {
+        val boxes = mutableListOf<OcrBox>()
+        listOf("周一", "周二", "周三", "周四", "周五").forEachIndexed { index, label ->
+            boxes += OcrBox(label, 130 + index * 100, 10, 180 + index * 100, 40)
+        }
+        (0 until 6).forEach { row ->
+            val top = 60 + row * 60
+            boxes += OcrBox("%02d:00".format(8 + row), 10, top, 70, top + 20)
+        }
+        boxes += OcrBox("5", 80, 300, 100, 320)
+
+        val table = JwTableAligner.align(OcrPage(700, 500, boxes))
+
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), table.rowPeriods)
+    }
+
+    @Test
     fun `整行里的星期优先于它所在的列`() {
         // 合班课那类页面会把一格画得横跨好几个星期列，格子自己写的「星期3」比列位置可信
         assertNull(JwCourseTextParser.parseDayInLine("1-16周"))

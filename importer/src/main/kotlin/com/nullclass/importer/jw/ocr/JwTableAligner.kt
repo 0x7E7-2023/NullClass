@@ -118,6 +118,10 @@ object JwTableAligner {
                 box.top > headerTop && outsideColumns(box) && JwCourseTextParser.looksLikeTimeLabel(box.text)
             }.sortedBy { it.centerY }
             if (timeBoxes.size >= MIN_PERIOD_ROWS) {
+                // 已认出的少数节次号不能混进按行序推断的编号里：它下方的时间行会丢、编号会错
+                rowAnchors.clear()
+                rowPeriods.clear()
+                rowEndPeriods.clear()
                 timeBoxes.forEach { box ->
                     if (rowAnchors.isNotEmpty() && box.centerY - rowAnchors.last() < medianHeight) return@forEach
                     rowAnchors += box.centerY

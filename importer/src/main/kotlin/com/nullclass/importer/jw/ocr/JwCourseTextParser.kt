@@ -17,6 +17,30 @@ object JwCourseTextParser {
 
     private val WEEK_ITEM = Regex("^(\\d{1,2})(?:\\s*[-—~至]\\s*(\\d{1,2}))?$")
 
+    /** 括号里的单双标记：「(单)」「[双周]」。「(单双周)」两个都写等于每周，不在此列。 */
+    private const val BRACKETED = "[(（\\[【{]\\s*([单双])\\s*周?\\s*[)）\\]】}]"
+
+    /** 后面紧接着另一个周次表达式（数字带「周」）；只跟节次数字的不算。 */
+    private const val NOT_NEXT_EXPR = "(?!\\s*第?\\s*\\d[0-9,，、\\-—~至\\s]*周)"
+
+    /**
+     * 紧跟在「周」后面的单双标记。裸写的「单/双」后面不能再接文字（「单片机室」「双创楼」不是标记）；
+     * 逗号后只认不带数字的「单周/双周」——带括号或后接周次的属于下一段。
+     */
+    private val MARK_AFTER_WEEK = Regex(
+        "^\\s*(?:[|｜]\\s*)?(?:$BRACKETED|([单双])(?:周$NOT_NEXT_EXPR|(?!\\p{L})))" +
+            "|^\\s*[,，]\\s*(?:$BRACKETED|([单双])周)$NOT_NEXT_EXPR",
+    )
+
+    /** 写在周次表达式前面的单双标记：「(单)1-8周」「单周 1-16周」。 */
+    private val MARK_BEFORE_EXPR = Regex("(?:$BRACKETED|([单双])周)\\s*$")
+
+    /** 范围与「周」之间的括号标记：「1-16(单周)」「1-16(单)周」，归一成「1-16单周」。 */
+    private val MARK_AFTER_RANGE = Regex("([-—~至]\\s*\\d{1,2})\\s*$BRACKETED\\s*周?")
+
+    /** 「周」字不在周次后面的老写法里认标记：同样不认嵌在词里的「单」「双」。 */
+    private val LOOSE_MARK = Regex("$BRACKETED|([单双])周|(?<!\\p{L})([单双])(?!\\p{L})")
+
     private val PERIOD_IN_LINE = Regex("(\\d{1,2})\\s*[-—~至]\\s*(\\d{1,2})\\s*节|(\\d{1,2})\\s*节")
 
     private val COURSE_CODE_PREFIX = Regex("^\\d{4,10}\\s+")
@@ -40,48 +64,60 @@ object JwCourseTextParser {
      * 覆盖的写法：「1-16周」「1-16周(单)」「2-16双周」「1,3,5-8周」「第3周」。
      */
     fun parseWeekSpecs(raw: String?, totalWeeks: Int = 30): List<WeekSpec> {
-        val text = raw?.trim().orEmpty()
+        var text = raw?.trim().orEmpty()
         // 必须出现「周」：否则教室号会被当成周次范围——"教1-101" 里的数字段正好是合法周次的形状
         if (text.isEmpty() || !text.contains('周')) return emptyList()
+        text = MARK_AFTER_RANGE.replace(text) { "${it.groupValues[1]}${it.groupValues[2]}周" }
         val specs = mutableListOf<WeekSpec>()
         var cursor = 0
+        // 上一个认出的周次段用到哪里：它的标记不能再被下一段认走
+        var consumed = 0
         while (true) {
             val mark = text.indexOf('周', cursor)
             if (mark < 0) break
             // 从「周」往前吃回一整个周次表达式：数字、"1,3," 这样的列表、"5-8" 这样的范围、单双周标记
             var start = mark
-            while (start > cursor && WEEK_EXPR_CHAR.matches(text[start - 1].toString())) start--
-            val type = weekTypeAround(text, mark)
-            text.substring(start, mark).split(',', '，', '、').forEach { item ->
+            while (start > consumed && WEEK_EXPR_CHAR.matches(text[start - 1].toString())) start--
+            val expr = text.substring(start, mark)
+            // 标记只认紧贴的：表达式里的优先，其次前置，最后后置
+            val prefix = MARK_BEFORE_EXPR.find(text.substring(consumed, start))
+                ?.takeIf { expr.firstOrNull()?.let { c -> c.isDigit() || c == '第' } == true }
+            val inner = typeOf(expr.filter { it == '单' || it == '双' })
+            val suffix = if (inner == null && prefix == null) {
+                MARK_AFTER_WEEK.find(text.substring(mark + 1))
+            } else {
+                null
+            }
+            val type = inner ?: typeOf(prefix) ?: typeOf(suffix) ?: "ALL"
+            var matched = false
+            expr.split(',', '，', '、').forEach { item ->
                 val bare = item.trim().removePrefix("第").replace("单", "").replace("双", "").trim()
                 val match = WEEK_ITEM.matchEntire(bare) ?: return@forEach
                 val first = match.groupValues[1].toIntOrNull() ?: return@forEach
                 val last = match.groupValues[2].takeIf { it.isNotEmpty() }?.toIntOrNull() ?: first
                 if (first < 1 || last < first || last > totalWeeks) return@forEach
                 specs += WeekSpec(first, last, type)
+                matched = true
             }
-            cursor = mark + 1
+            cursor = mark + 1 + (suffix?.value?.length ?: 0)
+            if (matched) consumed = cursor
         }
         // 表达式不在「周」前面时的老写法兜底（如「周次 1-16」）
         return specs.ifEmpty { legacyWeekSpec(text, totalWeeks)?.let { listOf(it) }.orEmpty() }
     }
 
-    /** 周次段的单双周标记：「2-16双周」与「2-6周(双)」都算。 */
-    private fun weekTypeAround(text: String, mark: Int): String {
-        val window = text.substring(maxOf(0, mark - 1), minOf(text.length, mark + 4))
-        return when {
-            window.contains('单') -> "ODD"
-            window.contains('双') -> "EVEN"
-            else -> "ALL"
-        }
+    private fun typeOf(marks: String): String? = when {
+        marks.isEmpty() -> null
+        marks.all { it == '单' } -> "ODD"
+        marks.all { it == '双' } -> "EVEN"
+        else -> "ALL"
     }
 
+    private fun typeOf(match: MatchResult?): String? =
+        match?.let { typeOf(it.groupValues.drop(1).joinToString("")) }
+
     private fun legacyWeekSpec(text: String, totalWeeks: Int): WeekSpec? {
-        val type = when {
-            text.contains('单') -> "ODD"
-            text.contains('双') -> "EVEN"
-            else -> "ALL"
-        }
+        val type = typeOf(LOOSE_MARK.find(text)) ?: "ALL"
         WEEK_RANGE.find(text)?.let { match ->
             val start = match.groupValues[1].toIntOrNull() ?: return null
             val end = match.groupValues[2].toIntOrNull() ?: return null
@@ -209,24 +245,31 @@ object JwCourseTextParser {
 
     private val DAY_LABELS = listOf(
         "周一" to 1, "星期一" to 1, "礼拜一" to 1, "monday" to 1, "mon" to 1,
-        "周二" to 2, "星期二" to 2, "礼拜二" to 2, "tuesday" to 2, "tue" to 2,
+        "周二" to 2, "星期二" to 2, "礼拜二" to 2, "tuesday" to 2, "tues" to 2, "tue" to 2,
         "周三" to 3, "星期三" to 3, "礼拜三" to 3, "wednesday" to 3, "wed" to 3,
-        "周四" to 4, "星期四" to 4, "礼拜四" to 4, "thursday" to 4, "thu" to 4,
+        "周四" to 4, "星期四" to 4, "礼拜四" to 4, "thursday" to 4, "thurs" to 4, "thur" to 4, "thu" to 4,
         "周五" to 5, "星期五" to 5, "礼拜五" to 5, "friday" to 5, "fri" to 5,
         "周六" to 6, "星期六" to 6, "礼拜六" to 6, "saturday" to 6, "sat" to 6,
         "周日" to 7, "周天" to 7, "星期日" to 7, "星期天" to 7, "sunday" to 7, "sun" to 7,
     )
 
+    /** 英文缩写按整词认：课名里的 "Money"、"Satellite" 不是星期。 */
+    private val DAY_PATTERNS = DAY_LABELS.map { (label, day) ->
+        val word = label.first() in 'a'..'z'
+        Regex(if (word) "(?<![a-z])$label(?![a-z])" else label) to day
+    }
+
     /** "周一" / "星期一" / "MON" → 1..7；认不出返回 null。 */
     fun parseDayOfWeek(raw: String?): Int? {
         val text = raw?.trim()?.lowercase().orEmpty()
         if (text.isEmpty()) return null
-        DAY_LABELS.firstOrNull { text.contains(it.first) }?.let { return it.second }
+        DAY_PATTERNS.firstOrNull { it.first.containsMatchIn(text) }?.let { return it.second }
         return null
     }
 
     /** 整行里的星期标注：「2-5周,星期1,1-2节,汇智楼105」→ 1。 */
-    private val DAY_IN_LINE = Regex("(?:星期|礼拜|周)\\s*([一二三四五六日天1-7])")
+    // 「周」后面的阿拉伯数字多半是节次或下一段周次（"1-16周 3-4节"），只有「星期/礼拜」后的数字才算
+    private val DAY_IN_LINE = Regex("(?:星期|礼拜)\\s*([一二三四五六日天1-7])|周\\s*([一二三四五六日天])")
 
     /**
      * 从整行文本里抠星期。
@@ -239,7 +282,7 @@ object JwCourseTextParser {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return null
         parseDayOfWeek(text)?.let { return it }
-        val token = DAY_IN_LINE.find(text)?.groupValues?.get(1) ?: return null
+        val token = DAY_IN_LINE.find(text)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() } ?: return null
         return when (token) {
             "一" -> 1
             "二" -> 2
