@@ -1,6 +1,7 @@
 package com.nullclass.feature.settings.jw
 
 import com.nullclass.feature.settings.R
+import com.nullclass.feature.settings.transfer.displayNameOf
 import com.nullclass.feature.settings.transfer.readCapped
 import android.content.Context
 import android.net.Uri
@@ -129,7 +130,7 @@ class JwImportViewModel @Inject constructor(
 
     // ---- 导入 zip ----
 
-    fun importZip(uri: Uri, fileName: String?) {
+    fun importZip(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(busy = true, message = null) }
             try {
@@ -137,6 +138,7 @@ class JwImportViewModel @Inject constructor(
                     context.contentResolver.openInputStream(uri)?.use { it.readCapped(MAX_ZIP_BYTES) }
                         ?: throw CannotReadAdapterFileException()
                 }
+                val fileName = withContext(Dispatchers.IO) { context.displayNameOf(uri) }
                 val pkg = withContext(Dispatchers.Default) {
                     JwPackageReader.readZip(
                         bytes = bytes,

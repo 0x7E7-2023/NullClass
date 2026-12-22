@@ -351,20 +351,21 @@ class TransferViewModel @Inject constructor(
      * 所以这里认一下：不是我们的格式、长得像拾光，就交给拾光解析器，别甩一句
      * 「文件格式不对」让用户去猜。
      */
-    fun importFromUri(uri: Uri, displayName: String? = null) {
+    fun importFromUri(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(section = TransferSection.FILE, busy = true, message = null) }
             val raw = readTextOrFail(uri, TransferSection.FILE) ?: return@launch
             _state.update { it.copy(busy = false) }
             if (ShiguangParser.looksLikeShiguang(raw)) {
-                previewShiguang(raw, section = TransferSection.FILE, displayName = displayName)
+                previewShiguang(raw, section = TransferSection.FILE, displayName = displayName(uri))
                 return@launch
             }
+            val displayName = displayName(uri)
             parseRaw(
                 { NullClassCodec.decode(raw) },
                 source = UiText.Res(
                     R.string.settings_transfer_file_source,
-                    displayName ?: uri.lastPathSegment.orEmpty(),
+                    displayName.orEmpty(),
                 ),
                 section = TransferSection.FILE,
             )
@@ -372,10 +373,11 @@ class TransferViewModel @Inject constructor(
     }
 
     /** WakeUp 文件 → 预览（新学期，合并后激活）。 */
-    fun importWakeUpFromUri(uri: Uri, displayName: String? = null) {
+    fun importWakeUpFromUri(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(section = TransferSection.WAKEUP, busy = true, message = null) }
             val raw = readTextOrFail(uri, TransferSection.WAKEUP) ?: return@launch
+            val displayName = displayName(uri)
             try {
                 val result = WakeUpParser.parse(raw)
                 previewMigration(
@@ -403,11 +405,11 @@ class TransferViewModel @Inject constructor(
      * 导出文件里没有课表名，所以学期名取文件名（`shiguangschedule_20260920_101530.json`
      * 这种自动名没信息量，交给解析器用默认名）。
      */
-    fun importShiguangFromUri(uri: Uri, displayName: String? = null) {
+    fun importShiguangFromUri(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(section = TransferSection.SHIGUANG, busy = true, message = null) }
             val raw = readTextOrFail(uri, TransferSection.SHIGUANG) ?: return@launch
-            previewShiguang(raw, section = TransferSection.SHIGUANG, displayName = displayName)
+            previewShiguang(raw, section = TransferSection.SHIGUANG, displayName = displayName(uri))
         }
     }
 
@@ -473,6 +475,9 @@ class TransferViewModel @Inject constructor(
         _state.update { it.copy(section = section, busy = false, message = message, messageIsError = true) }
     }
 
+    private suspend fun displayName(uri: Uri): String? =
+        withContext(Dispatchers.IO) { appContext.displayNameOf(uri) }
+
     /** 读取 SAF 文件内容；失败时直接写进 state 并返回 null（调用方 return）。 */
     private suspend fun readTextOrFail(uri: Uri, section: TransferSection): String? = try {
         withContext(Dispatchers.IO) {
@@ -497,16 +502,6 @@ class TransferViewModel @Inject constructor(
             )
         }
         null
-    }
-
-    /**
-     * 拾光的导出文件名是 `shiguangschedule_yyyyMMdd_HHmmss.json`（没有课表名），
-     * 用户自己改过名才有信息量——认得出自动名就交回解析器的默认学期名。
-     */
-    private fun termNameFromShiguangFile(displayName: String?): String? {
-        val base = displayName?.substringBeforeLast('.')?.trim().orEmpty()
-        if (base.isEmpty()) return null
-        return if (Regex("""^shiguangschedule[_-]?\d*[_-]?\d*$""", RegexOption.IGNORE_CASE).matches(base)) null else base
     }
 
     // ---- 合并执行 ----

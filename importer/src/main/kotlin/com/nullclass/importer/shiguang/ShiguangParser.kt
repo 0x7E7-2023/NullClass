@@ -58,7 +58,7 @@ object ShiguangParser {
     private const val DEFAULT_BREAK_DURATION = 10
 
     /** 只有自定义时间没有节次时，容许「最接近的一节」差多少分钟（手册 §4.4）。 */
-    private const val NEAREST_PERIOD_TOLERANCE = 60
+    internal const val NEAREST_PERIOD_TOLERANCE = 60
 
     /**
      * 一天最多认多少节。上游没有这个上限，而作息表要补齐到最大节次
@@ -619,7 +619,7 @@ object ShiguangParser {
         return hour * 60 + minute
     }
 
-    private fun formatHm(minuteOfDay: Int): String =
+    internal fun formatHm(minuteOfDay: Int): String =
         "%02d:%02d".format(minuteOfDay / 60, minuteOfDay % 60)
 
     private fun parseDate(text: String?): LocalDate? = try {

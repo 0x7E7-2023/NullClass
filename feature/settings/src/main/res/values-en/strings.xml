@@ -410,8 +410,8 @@
     <string name="settings_notice_shiguang_custom_time_no_nearest">“%1$s” uses a custom time (%2$s) that doesn’t match any period and was skipped</string>
     <string name="settings_notice_shiguang_custom_time_nearest">“%1$s” uses a custom time (%2$s) and was placed in the closest period, P%3$d</string>
     <plurals name="settings_notice_shiguang_custom_time_dropped">
-        <item quantity="one">%1$d class time had a custom time in Shiguang. It was imported by period, and the custom time was not kept</item>
-        <item quantity="other">%1$d class times had custom times in Shiguang. They were imported by period, and the custom times were not kept</item>
+        <item quantity="one">%1$d class time had a custom time. It was imported by period, and the custom time was not kept</item>
+        <item quantity="other">%1$d class times had custom times. They were imported by period, and the custom times were not kept</item>
     </plurals>
     <string name="settings_notice_shiguang_periods_extended">Courses use period %1$d, but only %2$d periods have times. The rest were filled in with %3$d-minute periods and %4$d-minute breaks. Please check them in “Terms”</string>
     <string name="settings_notice_shiguang_weeks_overflow_dropped">“%1$s” has weeks beyond week %2$d. Those weeks were not imported</string>

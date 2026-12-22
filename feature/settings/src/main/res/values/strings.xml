@@ -394,7 +394,7 @@
     <string name="settings_notice_shiguang_custom_time_no_nearest">「%1$s」使用自定义时间 %2$s，与现有节次都对不上，已跳过</string>
     <string name="settings_notice_shiguang_custom_time_nearest">「%1$s」使用自定义时间 %2$s，已放入最接近的第 %3$d 节</string>
     <plurals name="settings_notice_shiguang_custom_time_dropped">
-        <item quantity="other">有 %1$d 项上课安排在拾光中设置了自定义上下课时间，已按节次导入，自定义时间未保留</item>
+        <item quantity="other">有 %1$d 项上课安排设置了自定义上下课时间，已按节次导入，自定义时间未保留</item>
     </plurals>
     <string name="settings_notice_shiguang_periods_extended">课程用到了第 %1$d 节，但节次时间只有 %2$d 节，已按每节 %3$d 分钟、课间 %4$d 分钟补齐，请在「学期管理」中核对</string>
     <string name="settings_notice_shiguang_weeks_overflow_dropped">「%1$s」有超过第 %2$d 周的周次，超出部分未导入</string>

@@ -431,9 +431,9 @@
     <string name="settings_notice_shiguang_custom_time_no_nearest">«&#160;%1$s&#160;» utilise un horaire personnalisé (%2$s) qui ne correspond à aucune période, et a été ignoré</string>
     <string name="settings_notice_shiguang_custom_time_nearest">«&#160;%1$s&#160;» utilise un horaire personnalisé (%2$s) et a été placé dans la période la plus proche, P%3$d</string>
     <plurals name="settings_notice_shiguang_custom_time_dropped">
-        <item quantity="one">%1$d créneau avait un horaire personnalisé dans Shiguang. Il a été importé par période, sans l’horaire personnalisé</item>
-        <item quantity="many">%1$d de créneaux avaient un horaire personnalisé dans Shiguang. Ils ont été importés par période, sans les horaires personnalisés</item>
-        <item quantity="other">%1$d créneaux avaient un horaire personnalisé dans Shiguang. Ils ont été importés par période, sans les horaires personnalisés</item>
+        <item quantity="one">%1$d créneau avait un horaire personnalisé. Il a été importé par période, sans l’horaire personnalisé</item>
+        <item quantity="many">%1$d de créneaux avaient un horaire personnalisé. Ils ont été importés par période, sans les horaires personnalisés</item>
+        <item quantity="other">%1$d créneaux avaient un horaire personnalisé. Ils ont été importés par période, sans les horaires personnalisés</item>
     </plurals>
     <string name="settings_notice_shiguang_periods_extended">Des cours utilisent la période %1$d, mais seules %2$d périodes ont un horaire. Les autres ont été complétées avec des périodes de %3$d minutes et des pauses de %4$d minutes. Vérifiez-les dans «&#160;Semestres&#160;»</string>
     <string name="settings_notice_shiguang_weeks_overflow_dropped">«&#160;%1$s&#160;» a des semaines au-delà de la semaine %2$d. Ces semaines n’ont pas été importées</string>

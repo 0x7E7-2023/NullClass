@@ -390,7 +390,7 @@
     <string name="settings_notice_shiguang_custom_time_no_nearest">‘%1$s’ 강의는 사용자 지정 시간 %2$s을(를) 사용하며, 기존 교시와 맞지 않아 건너뛰었습니다</string>
     <string name="settings_notice_shiguang_custom_time_nearest">‘%1$s’ 강의는 사용자 지정 시간 %2$s을(를) 사용하므로, 가장 가까운 %3$d교시에 배치했습니다</string>
     <plurals name="settings_notice_shiguang_custom_time_dropped">
-        <item quantity="other">Shiguang에서 사용자 지정 수업 시간을 설정한 수업 시간 %1$d개를 교시 기준으로 가져왔으며, 사용자 지정 시간은 유지되지 않았습니다</item>
+        <item quantity="other">사용자 지정 수업 시간을 설정한 수업 시간 %1$d개를 교시 기준으로 가져왔으며, 사용자 지정 시간은 유지되지 않았습니다</item>
     </plurals>
     <string name="settings_notice_shiguang_periods_extended">강의에 %1$d교시가 있지만 교시 시간은 %2$d교시까지만 있어, 교시당 %3$d분, 쉬는 시간 %4$d분으로 나머지를 채웠습니다. ‘학기 관리’에서 확인하세요</string>
     <string name="settings_notice_shiguang_weeks_overflow_dropped">‘%1$s’ 강의에 %2$d주차를 넘는 주차가 있어, 초과한 부분은 가져오지 않았습니다</string>

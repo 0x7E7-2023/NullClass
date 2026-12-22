@@ -27,6 +27,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlin.math.abs
 
 /**
  * WakeUp 课表（.wakeup_schedule）解析器。
@@ -47,6 +48,9 @@ object WakeUpParser {
     /** 节次表补齐时用的课长与课间（分钟），与默认节次模板一致。 */
     private const val CLASS_DURATION = 45
     private const val BREAK_DURATION = 10
+
+    /** WakeUp 新建课表的默认名。 */
+    private const val UNNAMED_TABLE = "未命名"
 
     /** WakeUp 写的开学日可能不补零（2020-9-7），ISO_LOCAL_DATE 认不了。 */
     private val DateFormat = DateTimeFormatter.ofPattern("yyyy-M-d")
@@ -143,9 +147,10 @@ object WakeUpParser {
         val startDate = parseDate(settingsObj?.str("startDate") ?: settingsObj?.str("startTime"))
         // 兜底学期名是**写进数据库的数据**（会同步到其他设备、也是合并的对齐键），
         // 不是界面文案，所以保留中文字面量、不随界面语言变化。
-        // 带上开学日：否则两个学期的无名课表会被认成同一个，上学期的课被打墓碑
+        // 带上开学日：否则两个学期的无名课表会被认成同一个，上学期的课被打墓碑。
+        // 没改过名的课表导出来就叫「未命名」，同样当作无名
         val termName = (settingsObj?.str("tableName") ?: settingsObj?.str("courseTableName"))
-            ?.takeIf { it.isNotBlank() }
+            ?.takeIf { it.isNotBlank() && it != UNNAMED_TABLE }
             ?: if (startDate == null) "导入的课表" else "导入的课表 $startDate"
         val rawWeeks = settingsObj?.int("maxWeek") ?: 20
         val totalWeeks = rawWeeks.coerceIn(1, MAX_TOTAL_WEEKS)
@@ -183,14 +188,21 @@ object WakeUpParser {
             )
         }
 
+        // nodes 是 TableBean 的每天节数，nodesPerDay 是旧键名。节次表总是写满 60 行，超出每天节数的是用不到的占位
+        val declaredNodes = (settingsObj?.int("nodes") ?: settingsObj?.int("nodesPerDay") ?: 0)
+            .coerceIn(0, MAX_PERIOD_INDEX)
+        val shownPeriods = tablePeriods.values.filter { declaredNodes == 0 || it.periodIndex <= declaredNodes }
+
         // ---- 课程（CourseInfo × 去重 id）----
         val nameById = linkedMapOf<Int, Pair<String, Int>>() // wakeup id -> (课名, colorIndex)
+        val noteById = mutableMapOf<Int, String>()
         for (row in courseInfoRows) {
             val id = row.int("id")
             val name = row.str("courseName")
             if (id == null || name.isNullOrBlank()) continue
             val colorIndex = nearestColor(row.str("color"))
             nameById[id] = name to colorIndex
+            row.str("note")?.takeIf { it.isNotBlank() }?.let { noteById[id] = it }
         }
         if (nameById.isEmpty()) throw ScheduleFileException(ScheduleFileError.WAKEUP_EMPTY_COURSES)
 
@@ -211,7 +223,10 @@ object WakeUpParser {
                 id = UUID.randomUUID().toString(),
                 termId = termId,
                 name = nameAndColor.first,
-                teacher = courseRows.lastOrNull { it.int("id") == wakeupId }?.str("teacher"),
+                teacher = courseRows.filter { it.int("id") == wakeupId }
+                    .mapNotNull { row -> row.str("teacher")?.takeIf { it.isNotBlank() } }
+                    .lastOrNull(),
+                note = noteById[wakeupId],
                 colorIndex = nameAndColor.second,
                 createdAt = now, updatedAt = now,
             )
@@ -219,6 +234,7 @@ object WakeUpParser {
 
         // ---- 安排（每条 Course 行一块）----
         val courseIdByWakeupId = nameById.keys.zip(courses.map { it.id }).toMap()
+        var customTimeDropped = 0
         val blocks = courseRows.mapIndexedNotNull { i, row ->
             val wakeupId = row.int("id")
             val day = row.int("day")
@@ -259,6 +275,22 @@ object WakeUpParser {
                 )
                 return@mapIndexedNotNull null
             }
+            // 自定义时间的课，WakeUp 只按时间显示，startNode/step 是没改过的默认值
+            val customStart = if (row.str("ownTime") == "true") parseHm(row.str("startTime")) else null
+            val customPeriods = customStart?.let { nearestPeriods(shownPeriods, it, parseHm(row.str("endTime"))) }
+            if (customStart != null && customPeriods == null) customTimeDropped++
+            if (customStart != null && customPeriods != null) {
+                warnings.add(
+                    ImportNoticeEntry(
+                        ImportNotice.SHIGUANG_CUSTOM_TIME_NEAREST,
+                        listOf(
+                            nameById.getValue(wakeupId).first,
+                            ShiguangParser.formatHm(customStart),
+                            customPeriods.first,
+                        ),
+                    ),
+                )
+            }
             BlockDto(
                 id = UUID.randomUUID().toString(),
                 courseId = courseIdByWakeupId[wakeupId] ?: return@mapIndexedNotNull null,
@@ -271,22 +303,27 @@ object WakeUpParser {
                     else -> "ALL" // 0 或缺失
                 },
                 dayOfWeek = day,
-                startPeriod = startNode,
-                endPeriod = startNode + step - 1,
+                startPeriod = customPeriods?.first ?: startNode,
+                endPeriod = customPeriods?.last ?: (startNode + step - 1),
                 location = row.str("room")?.takeIf { it.isNotBlank() },
                 createdAt = now, updatedAt = now,
             )
+        }
+
+        if (customTimeDropped > 0) {
+            warnings.add(ImportNoticeEntry(ImportNotice.SHIGUANG_CUSTOM_TIME_DROPPED, listOf(customTimeDropped)))
         }
 
         // ---- 节次表补齐：课块不能落在没有时间的节上 ----
         val maxEnd = blocks.maxOfOrNull { it.endPeriod } ?: 0
         val periodTimes = if (tablePeriods.isEmpty()) {
             warnings.add(ImportNoticeEntry(ImportNotice.WAKEUP_NO_PERIOD_TABLE))
-            // nodes 是 TableBean 的每天节数，nodesPerDay 是旧键名
-            val declared = settingsObj?.int("nodes") ?: settingsObj?.int("nodesPerDay") ?: 0
-            buildDefaultPeriods(termId, maxOf(declared.coerceAtMost(MAX_PERIOD_INDEX), maxEnd, 1), now)
+            buildDefaultPeriods(termId, maxOf(declaredNodes, maxEnd, 1), now)
         } else {
-            val table = tablePeriods.values.sortedBy { it.periodIndex }
+            val table = tablePeriods.values
+                .filter { declaredNodes == 0 || it.periodIndex <= maxOf(declaredNodes, maxEnd) }
+                .ifEmpty { tablePeriods.values }
+                .sortedBy { it.periodIndex }
             extend(table, maxOf(maxEnd, table.last().periodIndex), termId, now).also {
                 if (it.size > table.size) {
                     warnings.add(
@@ -316,6 +353,16 @@ object WakeUpParser {
     }
 
     // ---- 内部工具 ----
+
+    /** 起止时间各取最接近的一节；上课时间和哪一节都对不上时返回 null。 */
+    private fun nearestPeriods(periods: List<PeriodTimeDto>, start: Int, end: Int?): IntRange? {
+        val first = periods.minByOrNull { abs(it.startMinuteOfDay - start) }
+            ?.takeIf { abs(it.startMinuteOfDay - start) <= ShiguangParser.NEAREST_PERIOD_TOLERANCE }
+            ?: return null
+        val last = periods.filter { it.periodIndex >= first.periodIndex }
+            .minByOrNull { abs(it.endMinuteOfDay - (end ?: first.endMinuteOfDay)) } ?: first
+        return first.periodIndex..last.periodIndex
+    }
 
     private fun extend(periods: List<PeriodTimeDto>, max: Int, termId: String, now: Long): List<PeriodTimeDto> =
         ShiguangParser.extendPeriods(periods, max, CLASS_DURATION, BREAK_DURATION, termId, now)

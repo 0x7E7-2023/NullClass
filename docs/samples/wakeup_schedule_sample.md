@@ -1,15 +1,16 @@
 # WakeUp 课表样本文件说明
 
 `wakeup_schedule_sample.wakeup_schedule` 是手工构造的 `.wakeup_schedule` 格式样本。行结构与字段名对照
-WakeUp 课程表开源版源码（`ScheduleViewModel.exportData` 与各 `bean`）核实，现行闭源版未核对；
-**解析器不得依赖行号**。
+WakeUp 课程表开源版源码（`ScheduleViewModel.exportData` 与各 `bean`）核实，并用 WakeUp 6.1.06 实际导出的文件核对过
+（`importer/src/test/resources/wakeup_export_6.1.06.wakeup_schedule`）。WakeUp 6.9.2 的分享菜单里已没有「导出为备份」，
+只剩日历文件和在线口令；**解析器不得依赖行号**。
 
 ## 文件结构（逐行 JSON，每行一个独立 JSON 文档）
 
 | 行 | 内容 | 说明 |
 |---|---|---|
 | 0 | 作息表对象（TimeTableBean） | `{id, name, sameLen, courseLen}`，导入用不到 |
-| 1 | 节次时间数组 | `[{node, startTime, endTime}, ...]`，node 从 1 开始；未设置的节次是 `00:00`-`00:00` |
+| 1 | 节次时间数组 | `[{node, startTime, endTime}, ...]`，node 从 1 开始；未设置的节次是 `00:00`-`00:00`；6.1.06 固定写 60 行，超出 `nodes` 的是占位 |
 | 2 | 学期设置对象（TableBean） | `tableName`/`startDate`/`maxWeek`/`nodes` 等 |
 | 3 | **CourseInfo 数组** | `[{id, color, courseName}]` —— 课名与颜色的"课程表" |
 | 4 | **Course 数组** | `[{id, day, startWeek, endWeek, startNode, step, room, teacher, type?}]` —— 时间安排 |
@@ -27,7 +28,9 @@ WakeUp 课程表开源版源码（`ScheduleViewModel.exportData` 与各 `bean`�
 | `step` | int | 连节数（大课=2）→ 空课 `startPeriod=startNode, endPeriod=startNode+step-1` |
 | `type` | int? | 0=每周 1=单周 2=双周；**字段可选**，缺失按每周处理 |
 | `room` | string | 教室 |
-| `teacher` | string | 教师 |
+| `teacher` | string | 教师，按时段填写，可为空 |
+| `ownTime` + `startTime`/`endTime` | bool + string | 自定义时间；为 true 时 WakeUp 只按时间显示，`startNode`/`step` 不可信 |
+| `note` | string | 备注（在 CourseInfo 上） |
 | `color` | string | 8 位 AARRGGBB（`#FF` + RGB） |
 
 ## 样本覆盖的测试矩阵（6 门课 / 7 条安排）
@@ -42,7 +45,7 @@ WakeUp 课程表开源版源码（`ScheduleViewModel.exportData` 与各 `bean`�
 | 大学物理(一) | **周日** 9-10 节 C303 双周 **3-18** | day=7 + 晚上节次 + 双端偏移 |
 | 形势与政策 | 周四 11-12 节 D404 每周 **1-8** | 短周期课 + 深夜节次 |
 
-学期信息：`tableName=2026-2027-1`、`startDate=2026-9-7`（周一，可能不补零）、`maxWeek=20`、`nodes=12`。
+学期信息：`tableName=2026-2027-1`、`startDate=2026-9-7`（周一，可能不补零）、`maxWeek=20`、`nodes=12`。没改过名的课表 `tableName` 是「未命名」，按无名处理。
 
 ## 给解析器实现者的注意点
 

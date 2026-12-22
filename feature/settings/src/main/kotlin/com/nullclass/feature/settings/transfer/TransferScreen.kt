@@ -105,19 +105,19 @@ fun TransferScreen(
     val openFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        uri?.let { viewModel.importFromUri(it, displayName(uri)) }
+        uri?.let { viewModel.importFromUri(it) }
     }
 
     val openWakeUpLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        uri?.let { viewModel.importWakeUpFromUri(it, displayName(uri)) }
+        uri?.let { viewModel.importWakeUpFromUri(it) }
     }
 
     val openShiguangLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        uri?.let { viewModel.importShiguangFromUri(it, displayName(uri)) }
+        uri?.let { viewModel.importShiguangFromUri(it) }
     }
 
     val openQrImageLauncher = rememberLauncherForActivityResult(
@@ -171,7 +171,7 @@ fun TransferScreen(
     val pendingUri = pendingImport?.value
     LaunchedEffect(pendingUri) {
         pendingUri?.let { uri ->
-            viewModel.importFromUri(uri, displayName(uri))
+            viewModel.importFromUri(uri)
             onPendingImportConsumed()
         }
     }
@@ -563,7 +563,7 @@ private fun ImportPreviewDialog(
                 }
                 preview.warnings.forEach { warning ->
                     Text(
-                        "⚠ $warning",
+                        "⚠ ${warning.resolve()}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary,
                     )
@@ -603,11 +603,4 @@ private fun ImportPreviewDialog(
             }
         },
     )
-}
-
-/** content URI 的显示名（SAF 与_intent 均可用）。 */
-private fun displayName(uri: android.net.Uri): String? = try {
-    uri.lastPathSegment?.substringAfterLast('/')
-} catch (e: Exception) {
-    null
 }

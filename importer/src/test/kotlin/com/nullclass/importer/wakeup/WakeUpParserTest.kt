@@ -305,4 +305,59 @@ class WakeUpParserTest {
         assertEquals(2, result.blocks.single().endPeriod)
         assertTrue(result.periodTimes.size <= 60)
     }
+
+    /** WakeUp 6.1.06「导出为备份」的原始文件：3 门课，含单双周、跳周、自定义时间、备注和空老师。 */
+    private fun export6106(): String =
+        javaClass.classLoader!!.getResourceAsStream("wakeup_export_6.1.06.wakeup_schedule")!!
+            .readBytes().toString(Charsets.UTF_8)
+
+    @Test
+    fun `6点1点06 导出 - 每天节数按 nodes，不带入多余的占位节次`() {
+        val result = WakeUpParser.parse(export6106())
+        assertEquals((1..20).toList(), result.periodTimes.map { it.periodIndex })
+        assertEquals(20 * 60 + 30, result.periodTimes[10].startMinuteOfDay)
+    }
+
+    @Test
+    fun `6点1点06 导出 - 默认名未命名按开学日区分学期`() {
+        val raw = export6106()
+        assertEquals("导入的课表 2025-09-01", WakeUpParser.parse(raw).term.name)
+        assertEquals(
+            "导入的课表 2026-03-02",
+            WakeUpParser.parse(raw.replace("2025-9-1", "2026-3-2")).term.name,
+        )
+    }
+
+    @Test
+    fun `6点1点06 导出 - 后面的时段没填老师时保留前面填的，备注一并导入`() {
+        val courses = WakeUpParser.parse(export6106()).courses
+        assertEquals(listOf("张老师", null, null), courses.map { it.teacher })
+        assertEquals(listOf(null, "带听力耳机", null), courses.map { it.note })
+    }
+
+    @Test
+    fun `6点1点06 导出 - 自定义时间按时间找节次并提示`() {
+        val result = WakeUpParser.parse(export6106())
+        // 09:00-10:30，文件里的节次仍是没改过的第 1-2 节
+        val english = result.blocks.single { it.weekType == "EVEN" }
+        assertEquals(2 to 3, english.startPeriod to english.endPeriod)
+        val notice = result.warnings.single()
+        assertEquals(ImportNotice.SHIGUANG_CUSTOM_TIME_NEAREST, notice.notice)
+        assertEquals(listOf<Any>("大学英语", "09:00", 2), notice.args)
+    }
+
+    @Test
+    fun `自定义时间和哪一节都对不上 - 按原节次保留并提示`() {
+        val result = WakeUpParser.parse(export6106().replace("\"startTime\":\"09:00\",\"startWeek\"", "\"startTime\":\"05:00\",\"startWeek\""))
+        val english = result.blocks.single { it.weekType == "EVEN" }
+        assertEquals(1 to 2, english.startPeriod to english.endPeriod)
+        assertEquals(ImportNotice.SHIGUANG_CUSTOM_TIME_DROPPED, result.warnings.single().notice)
+    }
+
+    @Test
+    fun `6点1点06 导出 - 跳周拆成三段`() {
+        val blocks = WakeUpParser.parse(export6106()).blocks.filter { it.dayOfWeek == 4 }
+        assertEquals(listOf(1 to 2, 5 to 5, 8 to 10), blocks.map { it.startWeek to it.endWeek })
+        assertTrue(blocks.all { it.startPeriod == 11 && it.endPeriod == 12 })
+    }
 }

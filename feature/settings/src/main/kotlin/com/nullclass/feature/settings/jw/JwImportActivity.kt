@@ -149,7 +149,7 @@ private fun JwImportScreen(
     val restoringSelection = selectedKey != null && selected == null
 
     val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { viewModel.importZip(it, it.lastPathSegment?.substringAfterLast('/')) }
+        uri?.let { viewModel.importZip(it) }
     }
 
     // 系统返回手势对齐顶栏返回键：选中学校后返回 = 回学校列表，而不是把整个

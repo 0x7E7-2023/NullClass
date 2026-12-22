@@ -392,7 +392,7 @@
     <string name="settings_notice_shiguang_custom_time_no_nearest">「%1$s」はカスタム時刻 %2$s を使用しており、既存のどの時限とも一致しないため、スキップしました</string>
     <string name="settings_notice_shiguang_custom_time_nearest">「%1$s」はカスタム時刻 %2$s を使用しているため、最も近い%3$d限に配置しました</string>
     <plurals name="settings_notice_shiguang_custom_time_dropped">
-        <item quantity="other">授業日時%1$d件は Shiguang でカスタムの開始・終了時刻が設定されていたため、時限に合わせてインポートしました。カスタム時刻は引き継がれていません</item>
+        <item quantity="other">授業日時%1$d件はカスタムの開始・終了時刻が設定されていたため、時限に合わせてインポートしました。カスタム時刻は引き継がれていません</item>
     </plurals>
     <string name="settings_notice_shiguang_periods_extended">授業で%1$d限まで使用されていますが、時限の時刻は%2$d時限分しかないため、1時限%3$d分・休憩%4$d分で補いました。「学期の管理」で確認してください</string>
     <string name="settings_notice_shiguang_weeks_overflow_dropped">「%1$s」には第%2$d週を超える週があるため、超過分はインポートしていません</string>
