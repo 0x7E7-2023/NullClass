@@ -147,7 +147,7 @@ object JwScriptContract {
   };
   function __ncCall(type, input, options) {
     return new Promise(function (resolve, reject) {
-      var id = type + '-' + (++__ncSeq);
+      var id = type + '-' + __ncRun + '-' + (++__ncSeq);
       __ncPending[id] = { resolve: resolve, reject: reject };
       try {
         window[__NC_BRIDGE__].postMessage(JSON.stringify({ type: type, id: id, input: input, options: options || null }));
@@ -179,7 +179,7 @@ object JwScriptContract {
   };
   function __ncAsk(type, options) {
     return new Promise(function (resolve, reject) {
-      var id = type + '-' + (++__ncAskSeq);
+      var id = type + '-' + __ncRun + '-' + (++__ncAskSeq);
       __ncAskPending[id] = { resolve: resolve, reject: reject };
       try {
         window[__NC_BRIDGE__].postMessage(JSON.stringify({
@@ -205,16 +205,23 @@ object JwScriptContract {
     window.$GLOBAL_RESULT = undefined;
     window.$GLOBAL_ERROR_TEXT = undefined;
     window.$GLOBAL_INPUT = __NC_INPUT__;
-    window.$GLOBAL_DONE = function (value) {
+    // 超时的脚本并没有停：回调按运行序号认领，迟到的直接丢弃。
+    // 脚本里裸写的 __ncDone / __ncError 绑到下面 new Function 的形参上，也就锁定在本次运行。
+    var __ncRun = window.__ncRunSeq = (window.__ncRunSeq || 0) + 1;
+    var __ncFinish = function (value) {
+      if (window.__ncRunSeq !== __ncRun) return;
       try {
         window.$GLOBAL_RESULT = (typeof value === 'string') ? value : JSON.stringify(value);
       } catch (e) {
         window.$GLOBAL_ERROR_TEXT = '适配器返回的结果无法序列化为 JSON：' + String(e && e.message ? e.message : e);
       }
     };
-    window.$GLOBAL_ERROR = function (message) {
+    var __ncFail = function (message) {
+      if (window.__ncRunSeq !== __ncRun) return;
       window.$GLOBAL_ERROR_TEXT = String(message && message.message ? message.message : message);
     };
+    window.$GLOBAL_DONE = __ncFinish;
+    window.$GLOBAL_ERROR = __ncFail;
 __NC_OCR_BRIDGE__
 __NC_ASK_BRIDGE__
     // 能力位必须在桥的实现**定义之后**才算：ask 那条要查 __ncSelect 是不是真的可调用，
@@ -234,19 +241,20 @@ __NC_ASK_BRIDGE__
     var __ncSource = __NC_SCRIPT__;
     var __ncReturn;
     try {
-      __ncReturn = new Function('return (' + __ncSource + String.fromCharCode(10) + ');').call(window);
+      __ncReturn = new Function('$GLOBAL_DONE', '$GLOBAL_ERROR',
+        'return (' + __ncSource + String.fromCharCode(10) + ');').call(window, __ncFinish, __ncFail);
     } catch (e) {
-      window.$GLOBAL_ERROR('适配器脚本无法执行：' + String(e && e.message ? e.message : e));
+      __ncFail('适配器脚本无法执行：' + String(e && e.message ? e.message : e));
       return;
     }
     if (window.$GLOBAL_RESULT === undefined && window.$GLOBAL_ERROR_TEXT === undefined) {
       if (__ncReturn && typeof __ncReturn.then === 'function') {
         __ncReturn.then(
-          function (value) { window.$GLOBAL_DONE(value); },
-          function (e) { window.$GLOBAL_ERROR(e); }
+          function (value) { __ncFinish(value); },
+          function (e) { __ncFail(e); }
         );
       } else if (typeof __ncReturn !== 'undefined') {
-        window.$GLOBAL_DONE(__ncReturn);
+        __ncFinish(__ncReturn);
       }
     }
   } catch (e) {

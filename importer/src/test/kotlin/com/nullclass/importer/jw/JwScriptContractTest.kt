@@ -69,7 +69,7 @@ class JwScriptContractTest {
     @Test
     fun `__ncError 是函数 错误写在独立槽位`() {
         val js = runner()
-        assertTrue(js.contains("window.__ncError = function"), "__ncError 必须是可调用的函数")
+        assertTrue(js.contains("window.__ncError = __ncFail"), "__ncError 必须是可调用的函数")
         assertTrue(js.contains("window.__ncErrorText"), "错误内容要写在 __ncErrorText")
         assertTrue(JwScriptContract.buildPollScript().contains("__ncErrorText"))
     }
@@ -82,6 +82,34 @@ class JwScriptContractTest {
         assertTrue(JwScriptContract.jsStringLiteral("a\u2028b").contains("\\u2028"))
         assertTrue(JwScriptContract.jsStringLiteral("a\u2029b").contains("\\u2029"))
         assertEquals("\"\\u0001\"", JwScriptContract.jsStringLiteral("\u0001"))
+    }
+
+    @Test
+    fun `上一次运行迟到的回调不写进本次结果`() {
+        val context = Context.enter()
+        try {
+            context.languageVersion = Context.VERSION_ES6
+            val scope = context.initStandardObjects()
+            fun eval(js: String): String = Context.toString(context.evaluateString(scope, js, "t", 1, null))
+            fun run(script: String) = eval(JwScriptContract.buildRunner(script, null, ocrEnabled = false))
+            eval(BRIDGE_STUBS)
+
+            // 第一次：回调攥在手里不调（相当于接口慢、宿主已超时）
+            run("(function(){ window.lateDone = function(){ __ncDone('旧结果'); __ncError('旧错误'); }; })()")
+            run("(function(){ window.newDone = function(){ __ncDone('新结果'); }; })()")
+            eval("lateDone()")
+            assertEquals("undefined,undefined", eval("window.__ncResult + ',' + window.__ncErrorText"))
+            eval("newDone()")
+            assertEquals("新结果", eval("window.__ncResult"))
+
+            // 迟到的 Promise 链同样丢弃
+            run("(function(){ return { then: function(ok){ window.lateResolve = ok; } }; })()")
+            run("(function(){ return '第二阶段'; })()")
+            eval("lateResolve('迟到')")
+            assertEquals("第二阶段", eval("window.__ncResult"))
+        } finally {
+            Context.exit()
+        }
     }
 
     @Test
