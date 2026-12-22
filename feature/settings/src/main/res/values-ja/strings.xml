@@ -560,6 +560,7 @@
     <string name="settings_jw_install_title_one">このアダプターを追加しますか？</string>
     <string name="settings_jw_adapter_line">%1$s（%2$s v%3$s）</string>
     <string name="settings_jw_adapter_login_url">ログインページ：%1$s</string>
+    <string name="settings_jw_adapter_start_url">最初に開くページ：%1$s</string>
     <string name="settings_jw_adapter_hosts">宣言されたリクエスト先ホスト：%1$s</string>
     <string name="settings_jw_adapter_view_script">コードを表示</string>
     <string name="settings_jw_adapter_source_url">提供元：%1$s</string>

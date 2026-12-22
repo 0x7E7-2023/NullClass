@@ -79,6 +79,13 @@ fun InstallConfirmDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (adapter.startUrl != adapter.manifest.loginUrl) {
+                            Text(
+                                stringResource(R.string.settings_jw_adapter_start_url, adapter.startUrl),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (adapter.manifest.allowHosts.isNotEmpty()) {
                             Text(
                                 stringResource(
@@ -238,6 +245,9 @@ fun AdapterDetailsDialog(
                     Text(stringResource(R.string.settings_jw_adapter_homepage, it))
                 }
                 Text(stringResource(R.string.settings_jw_adapter_login_url, adapter.manifest.loginUrl))
+                if (adapter.startUrl != adapter.manifest.loginUrl) {
+                    Text(stringResource(R.string.settings_jw_adapter_start_url, adapter.startUrl))
+                }
                 if (adapter.manifest.allowHosts.isNotEmpty()) {
                     Text(
                         stringResource(

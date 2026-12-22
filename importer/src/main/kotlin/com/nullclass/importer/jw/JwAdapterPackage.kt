@@ -43,6 +43,23 @@ data class JwAdapter(
         (listOfNotNull(loginHost) + manifest.allowHosts).map { it.lowercase() }.distinct()
 
     /**
+     * 没有记住的页面时首次打开的地址。
+     *
+     * 自装适配器的 [JwManifest.scheduleUrlHint] 只有与登录页同主机或命中 allowHosts 才用：
+     * 安装时给用户看的是这两项，否则可以借它把人带到仿冒的登录页。
+     */
+    val startUrl: String
+        get() {
+            val hint = manifest.scheduleUrlHint ?: return manifest.loginUrl
+            if (source == JwAdapterSource.BUILTIN) return hint
+            val host = hostOf(hint) ?: return manifest.loginUrl
+            val trusted = host == hostOf(manifest.loginUrl) || JwHostAllowlist.matches(host, manifest.allowHosts)
+            return if (trusted) hint else manifest.loginUrl
+        }
+
+    private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()
+
+    /**
      * 相等性必须**带上内容**：只比 key + 来源的话，用同一个 key 重装（库更新）
      * 得到的新对象与旧对象相等 → `MutableStateFlow` 判定状态没变、不发新值 →
      * 界面继续用旧脚本，直到杀进程才生效。用户会以为「更新了却没生效」。

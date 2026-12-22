@@ -585,6 +585,7 @@
     <string name="settings_jw_install_title_one">Add this adapter?</string>
     <string name="settings_jw_adapter_line">%1$s (%2$s v%3$s)</string>
     <string name="settings_jw_adapter_login_url">Login page: %1$s</string>
+    <string name="settings_jw_adapter_start_url">Opens first: %1$s</string>
     <string name="settings_jw_adapter_hosts">Declared request hosts: %1$s</string>
     <string name="settings_jw_adapter_view_script">View code</string>
     <string name="settings_jw_adapter_source_url">Source: %1$s</string>

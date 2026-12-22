@@ -160,7 +160,7 @@ fun JwWebViewStep(
             allowedHosts += adapter.allowedHosts(hostOf(adapter.manifest.loginUrl))
         }
     }
-    val startUrl = preferredUrl ?: adapter.manifest.scheduleUrlHint ?: adapter.manifest.loginUrl
+    val startUrl = preferredUrl ?: adapter.startUrl
 
     /** 一键刷新回到「刚才成功提取的那一页」；当前课表的 Profile 会保留自己的登录态。 */
     fun rememberableUrl(): String {

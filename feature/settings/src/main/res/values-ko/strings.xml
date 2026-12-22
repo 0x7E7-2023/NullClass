@@ -557,6 +557,7 @@
     <string name="settings_jw_install_title_one">이 어댑터를 추가할까요?</string>
     <string name="settings_jw_adapter_line">%1$s(%2$s v%3$s)</string>
     <string name="settings_jw_adapter_login_url">로그인 페이지: %1$s</string>
+    <string name="settings_jw_adapter_start_url">처음 여는 페이지: %1$s</string>
     <string name="settings_jw_adapter_hosts">선언된 요청 호스트: %1$s</string>
     <string name="settings_jw_adapter_view_script">코드 보기</string>
     <string name="settings_jw_adapter_source_url">출처: %1$s</string>

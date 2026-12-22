@@ -162,4 +162,32 @@ class JwManifestTest {
         val error = assertFailsWith<JwManifestException> { JwManifestCodec.decode("{not json") }
         assertTrue(error.message!!.contains("manifest.json"), error.message)
     }
+
+    @Test
+    fun `自装适配器只把可信主机的 scheduleUrlHint 当首开地址`() {
+        fun startUrl(hint: String?, source: JwAdapterSource = JwAdapterSource.USER, hosts: List<String> = emptyList()) =
+            JwAdapter(
+                manifest = JwManifest(
+                    key = "demo",
+                    name = "示例",
+                    version = "1.0.0",
+                    loginUrl = "https://cas.example.edu.cn/login",
+                    scheduleUrlHint = hint,
+                    allowHosts = hosts,
+                ),
+                source = source,
+                extractScript = "1",
+                parseScript = null,
+                files = emptyMap(),
+            ).startUrl
+
+        val login = "https://cas.example.edu.cn/login"
+        val other = "https://jw.example.edu.cn/kb"
+        assertEquals(login, startUrl(null))
+        assertEquals(login, startUrl(other))
+        assertEquals("https://CAS.example.edu.cn/kb", startUrl("https://CAS.example.edu.cn/kb"))
+        assertEquals(other, startUrl(other, hosts = listOf("jw.example.edu.cn")))
+        assertEquals(other, startUrl(other, hosts = listOf("*.example.edu.cn")))
+        assertEquals(other, startUrl(other, source = JwAdapterSource.BUILTIN))
+    }
 }

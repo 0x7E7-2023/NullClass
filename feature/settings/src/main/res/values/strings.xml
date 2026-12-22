@@ -561,6 +561,7 @@
     <string name="settings_jw_install_title_one">添加这个适配器？</string>
     <string name="settings_jw_adapter_line">%1$s（%2$s v%3$s）</string>
     <string name="settings_jw_adapter_login_url">登录页：%1$s</string>
+    <string name="settings_jw_adapter_start_url">首次打开：%1$s</string>
     <string name="settings_jw_adapter_hosts">声明的请求域名：%1$s</string>
     <string name="settings_jw_adapter_view_script">查看代码</string>
     <string name="settings_jw_adapter_source_url">来源：%1$s</string>
