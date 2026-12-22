@@ -17,6 +17,8 @@ enum class SyncError {
     // ---- 配置校验 ----
     URL_EMPTY,
     URL_SCHEME,
+    /** 地址解析不了，或把账号密码写进了地址里。 */
+    URL_INVALID,
     /** 公网地址用了 http，密码会明文传输。 */
     URL_INSECURE,
     USERNAME_EMPTY,

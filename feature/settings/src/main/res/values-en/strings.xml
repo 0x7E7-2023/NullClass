@@ -142,6 +142,7 @@
     <string name="settings_sync_not_configured">WebDAV is not set up yet.</string>
     <string name="settings_sync_url_empty">Please enter the server URL.</string>
     <string name="settings_sync_url_scheme">The server URL must start with http:// or https://.</string>
+    <string name="settings_sync_url_invalid">The server address isn’t valid. Enter the username and password in their own fields.</string>
     <string name="settings_sync_url_insecure">Public addresses must use https; otherwise your password is sent in plain text.</string>
     <string name="settings_sync_username_empty">Please enter a username.</string>
     <string name="settings_sync_write_test_failed">Couldn’t write to the server. Check the account’s permissions.</string>

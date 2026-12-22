@@ -17,6 +17,7 @@ val SyncError.messageRes: Int
         SyncError.NOT_CONFIGURED -> R.string.settings_sync_not_configured
         SyncError.URL_EMPTY -> R.string.settings_sync_url_empty
         SyncError.URL_SCHEME -> R.string.settings_sync_url_scheme
+        SyncError.URL_INVALID -> R.string.settings_sync_url_invalid
         SyncError.URL_INSECURE -> R.string.settings_sync_url_insecure
         SyncError.USERNAME_EMPTY -> R.string.settings_sync_username_empty
         SyncError.WRITE_TEST_FAILED -> R.string.settings_sync_write_test_failed

@@ -175,4 +175,54 @@ class WebDavClientTest {
         // 非法 IP 字面量不算私网
         assertTrue(WebDavConfig("http://999.168.1.1/", "u", "p").validate() != null)
     }
+
+    @Test
+    fun `带账号的地址与解析不了的地址被拒绝，大写 HTTP 私网放行`() {
+        for (url in listOf(
+            "http://10.0.0.1:80@evil.example.com/dav",
+            "https://192.168.1.2:99999/dav",
+            "https://na s/dav",
+            "https://nas：abc/dav",
+        )) {
+            assertEquals(SyncError.URL_INVALID, WebDavConfig(url, "u", "p").validate(), url)
+        }
+        assertNull(WebDavConfig("HTTP://192.168.1.2/dav", "u", "p").validate())
+    }
+
+    @Test
+    fun `目录不存在时建目录后重传，中文密码按 UTF-8 编码`() = runTest {
+        val chinese = WebDavClient(WebDavConfig(server.url("/").toString(), "user", "课表2026"))
+        server.enqueue(MockResponse().setResponseCode(409)) // PUT snapshot
+        server.enqueue(MockResponse().setResponseCode(201)) // MKCOL
+        server.enqueue(MockResponse().setResponseCode(201)) // PUT snapshot
+        server.enqueue(MockResponse().setResponseCode(201)) // PUT manifest
+
+        assertTrue(chinese.upload(emptySnapshot(), 0))
+
+        val first = server.takeRequest()
+        assertEquals(okhttp3.Credentials.basic("user", "课表2026", Charsets.UTF_8), first.getHeader("Authorization"))
+        assertEquals("MKCOL", server.takeRequest().method)
+    }
+
+    @Test
+    fun `只记强 ETag，If-Match 不匹配时返回 false`() = runTest {
+        for (etag in listOf("\"v1\"", "W/\"v1\"")) {
+            server.enqueue(MockResponse().setBody("""{"deviceId":"d","generatedAt":1,"rev":1}"""))
+            server.enqueue(MockResponse().setHeader("ETag", etag).setBody(NullClassCodec.encode(emptySnapshot())))
+        }
+        assertEquals("\"v1\"", client.download()!!.etag)
+        assertNull(client.download()!!.etag)
+        repeat(3) { server.takeRequest() }
+        assertEquals("identity", server.takeRequest().getHeader("Accept-Encoding"))
+
+        server.enqueue(MockResponse().setResponseCode(412))
+        assertEquals(false, client.upload(emptySnapshot(), 1, ifMatch = "\"v1\""))
+        assertEquals("\"v1\"", server.takeRequest().getHeader("If-Match"))
+    }
+
+    private fun emptySnapshot() = ScheduleDocument(
+        deviceId = "dev", generatedAt = 1,
+        terms = emptyList(), courses = emptyList(), blocks = emptyList(), periodTimes = emptyList(),
+    )
 }
+

@@ -138,6 +138,7 @@
     <string name="settings_sync_not_configured">尚未設定 WebDAV。</string>
     <string name="settings_sync_url_empty">請填寫伺服器網址。</string>
     <string name="settings_sync_url_scheme">伺服器網址須以 http:// 或 https:// 開頭。</string>
+    <string name="settings_sync_url_invalid">伺服器位址格式不正確，帳號和密碼請另外填寫。</string>
     <string name="settings_sync_url_insecure">公共網絡上的伺服器請使用 https 網址，否則密碼會以明文傳送。</string>
     <string name="settings_sync_username_empty">請填寫用戶名稱。</string>
     <string name="settings_sync_write_test_failed">無法向伺服器寫入資料，請檢查帳戶權限。</string>
