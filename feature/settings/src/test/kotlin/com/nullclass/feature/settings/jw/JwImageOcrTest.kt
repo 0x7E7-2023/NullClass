@@ -1,5 +1,7 @@
 package com.nullclass.feature.settings.jw
 
+import com.nullclass.importer.jw.ocr.OcrBox
+import com.nullclass.importer.jw.ocr.OcrPage
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import kotlin.test.AfterTest
@@ -13,6 +15,20 @@ class JwImageOcrTest {
 
     private lateinit var source: MockWebServer
     private lateinit var target: MockWebServer
+
+    @Test
+    fun `超限图片按 2 的幂缩小到规范上限内`() {
+        assertEquals(1, JwImageOcr.sampleSize(4096, 4096))
+        assertEquals(2, JwImageOcr.sampleSize(4097, 100))
+        assertEquals(2, JwImageOcr.sampleSize(6000, 6000))
+        assertEquals(8, JwImageOcr.sampleSize(20000, 20000))
+    }
+
+    @Test
+    fun `缩小后识别的坐标换算回原图`() {
+        val page = JwImageOcr.toOriginal(OcrPage(3000, 2000, listOf(OcrBox("周一", 10, 20, 30, 40))), 6000, 4000)
+        assertEquals(OcrPage(6000, 4000, listOf(OcrBox("周一", 20, 40, 60, 80))), page)
+    }
 
     @BeforeTest
     fun setUp() {

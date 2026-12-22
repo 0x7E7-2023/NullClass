@@ -7,6 +7,7 @@ import android.util.Base64
 import android.webkit.CookieManager
 import com.nullclass.importer.jw.JwHostAllowlist
 import com.nullclass.importer.jw.JwImageRef
+import com.nullclass.importer.jw.JwScriptContract
 import com.nullclass.importer.jw.ocr.OcrPage
 import com.nullclass.ocr.OcrEngines
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,7 @@ import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * 图片课表的取图 + 识别。
@@ -39,8 +41,8 @@ object JwImageOcr {
 
     private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
-    /** 解码后的像素上限（8MB 的 PNG 可以解成 20000×20000 的位图，必须先拦）。 */
-    private const val MAX_PIXELS = 40_000_000L
+    /** 识别用位图的边长上限（规范 §5.1）；总像素上限见 [JwScriptContract.OCR_MAX_PIXELS]。 */
+    private const val MAX_SIDE = 4096
 
     private val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -57,9 +59,47 @@ object JwImageOcr {
         allowedHosts: List<String>,
         cookieManager: CookieManager,
     ): OcrPage {
-        val bitmap = loadBitmap(image, allowedHosts, cookieManager) ?: throw JwImageUnreadableException()
-        return OcrEngines.default(context).recognize(bitmap)
+        val decoded = loadBitmap(image, allowedHosts, cookieManager) ?: throw JwImageUnreadableException()
+        val page = try {
+            OcrEngines.default(context).recognize(decoded.bitmap)
+        } catch (e: OutOfMemoryError) {
+            throw JwImageUnreadableException()
+        }
+        return toOriginal(page, decoded.width, decoded.height)
     }
+
+    /** 缩小后识别的坐标换算回原图：脚本拿坐标对照的是它给的那张图。 */
+    internal fun toOriginal(page: OcrPage, width: Int, height: Int): OcrPage {
+        if (page.width == width && page.height == height) return page
+        val sx = width.toDouble() / page.width
+        val sy = height.toDouble() / page.height
+        return OcrPage(
+            width,
+            height,
+            page.boxes.map {
+                it.copy(
+                    left = (it.left * sx).roundToInt(),
+                    top = (it.top * sy).roundToInt(),
+                    right = (it.right * sx).roundToInt(),
+                    bottom = (it.bottom * sy).roundToInt(),
+                )
+            },
+        )
+    }
+
+    /** 让解码结果落在上限内的 `inSampleSize`（2 的幂）。 */
+    internal fun sampleSize(width: Int, height: Int): Int {
+        var sample = 1
+        while (true) {
+            val w = (width + sample - 1) / sample
+            val h = (height + sample - 1) / sample
+            if (w <= MAX_SIDE && h <= MAX_SIDE && w.toLong() * h <= JwScriptContract.OCR_MAX_PIXELS) return sample
+            sample *= 2
+        }
+    }
+
+    /** 解码出的位图（可能缩小过）与原图尺寸。 */
+    class Decoded(val bitmap: Bitmap, val width: Int, val height: Int)
 
     /** 桥接口用：输入是 URL 或 data URL。 */
     suspend fun recognizeInput(
@@ -76,7 +116,7 @@ object JwImageOcr {
         image: JwImageRef,
         allowedHosts: List<String>,
         cookieManager: CookieManager,
-    ): Bitmap? = withContext(Dispatchers.IO) {
+    ): Decoded? = withContext(Dispatchers.IO) {
         val data = image.data
         val url = image.url
         val bytes = when {
@@ -149,13 +189,14 @@ object JwImageOcr {
         }
     }
 
-    private fun decodeWithCap(bytes: ByteArray): Bitmap? {
+    private fun decodeWithCap(bytes: ByteArray): Decoded? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        if (bounds.outWidth.toLong() * bounds.outHeight > MAX_PIXELS) return null
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) }
         return try {
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                ?.let { Decoded(it, bounds.outWidth, bounds.outHeight) }
         } catch (e: OutOfMemoryError) {
             null
         }
