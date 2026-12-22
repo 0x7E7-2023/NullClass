@@ -27,8 +27,8 @@ internal data class IcsExportResult(
 /**
  * 把当前学期的周期性课程转换成 iCalendar 2.0。
  *
- * 每条时间安排导出成一个带 RRULE 的 VEVENT：普通每周课用 interval=1，单双周课用
- * interval=2。缺少节次起止时间的安排无法生成有意义的日历事件，会被统计为跳过，避免
+ * 每条时间安排导出成带 RRULE 的 VEVENT（跨夏令时切换时拆成几段）：普通每周课用
+ * interval=1，单双周课用 interval=2。缺少节次起止时间的安排无法生成有意义的日历事件，会被统计为跳过，避免
  * 静默写出错误的午夜课程。
  */
 internal object IcsCalendar {
@@ -82,40 +82,61 @@ internal object IcsCalendar {
                             return@forEachIndexed
                         }
 
-                        val firstDate = LocalDate.ofEpochDay(
-                            term.epochDayOf(recurrence.firstWeek, block.dayOfWeek),
-                        )
-                        val start = formatUtc(firstDate, startTime.startMinuteOfDay, zoneId)
-                        val end = formatUtc(firstDate, endTime.endMinuteOfDay, zoneId)
                         val uid = stableUid(term, courseWithBlocks, block, blockIndex)
+                        // RRULE 按 UTC 重复，跨夏令时切换会偏一小时：按 UTC 偏移相同的连续周次分段。
+                        // 第一段沿用原 UID，没有夏令时的时区输出不变
+                        val runs = mutableListOf<MutableList<Occurrence>>()
+                        repeat(recurrence.count) { n ->
+                            val week = recurrence.firstWeek + n * recurrence.interval
+                            val date = LocalDate.ofEpochDay(term.epochDayOf(week, block.dayOfWeek))
+                            val occurrence = Occurrence(
+                                week = week,
+                                start = toInstant(date, startTime.startMinuteOfDay, zoneId),
+                                end = toInstant(date, endTime.endMinuteOfDay, zoneId),
+                                utcDay = date.toEpochDay(),
+                            )
+                            val last = runs.lastOrNull()
+                            if (last != null && last.first().timeOfDay == occurrence.timeOfDay) {
+                                last.add(occurrence)
+                            } else {
+                                runs.add(mutableListOf(occurrence))
+                            }
+                        }
 
-                        writer.raw("BEGIN:VEVENT")
-                        writer.raw("UID:$uid")
-                        writer.raw("DTSTAMP:$stampText")
-                        writer.raw("DTSTART:$start")
-                        writer.raw("DTEND:$end")
-                        writer.textProperty("SUMMARY", courseWithBlocks.course.name)
-                        writer.textProperty(
-                            "DESCRIPTION",
-                            description(
-                                text,
-                                term = term,
-                                block = block,
-                                teacher = courseWithBlocks.course.teacher?.takeIf { it.isNotBlank() },
-                                note = courseWithBlocks.course.note?.takeIf { it.isNotBlank() },
-                            ),
-                        )
-                        block.location
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { writer.textProperty("LOCATION", it) }
-                        writer.raw(
-                            "RRULE:FREQ=WEEKLY;" +
-                                (if (recurrence.interval == 1) "" else "INTERVAL=${recurrence.interval};") +
-                                "COUNT=${recurrence.count}",
-                        )
-                        writer.raw("STATUS:CONFIRMED")
-                        writer.raw("TRANSP:OPAQUE")
-                        writer.raw("END:VEVENT")
+                        runs.forEachIndexed { runIndex, run ->
+                            val week = run.first().week
+                            val start = utcFormatter.format(run.first().start)
+                            val end = utcFormatter.format(run.first().end)
+
+                            writer.raw("BEGIN:VEVENT")
+                            writer.raw("UID:${if (runIndex == 0) uid else uid.replace("@", "-w$week@")}")
+                            writer.raw("DTSTAMP:$stampText")
+                            writer.raw("DTSTART:$start")
+                            writer.raw("DTEND:$end")
+                            writer.textProperty("SUMMARY", courseWithBlocks.course.name)
+                            writer.textProperty(
+                                "DESCRIPTION",
+                                description(
+                                    text,
+                                    term = term,
+                                    block = block,
+                                    teacher = courseWithBlocks.course.teacher?.takeIf { it.isNotBlank() },
+                                    note = courseWithBlocks.course.note?.takeIf { it.isNotBlank() },
+                                ),
+                            )
+                            block.location
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { writer.textProperty("LOCATION", it) }
+                            writer.raw(
+                                "RRULE:FREQ=WEEKLY;" +
+                                    (if (recurrence.interval == 1) "" else "INTERVAL=${recurrence.interval};") +
+                                    "COUNT=${run.size}",
+                            )
+                            writer.raw("STATUS:CONFIRMED")
+                            writer.raw("TRANSP:OPAQUE")
+                            writer.raw("END:VEVENT")
+                        }
+                        // 按上课安排计数（界面文案如此），分段不另算
                         courseEventCount++
                     }
             }
@@ -220,12 +241,18 @@ internal object IcsCalendar {
     }
 
     private fun formatUtc(date: LocalDate, minuteOfDay: Int, zoneId: ZoneId): String =
-        utcFormatter.format(
-            date.atStartOfDay()
-                .plusMinutes(minuteOfDay.toLong())
-                .atZone(zoneId)
-                .toInstant(),
-        )
+        utcFormatter.format(toInstant(date, minuteOfDay, zoneId))
+
+    private fun toInstant(date: LocalDate, minuteOfDay: Int, zoneId: ZoneId): Instant =
+        date.atStartOfDay()
+            .plusMinutes(minuteOfDay.toLong())
+            .atZone(zoneId)
+            .toInstant()
+
+    private class Occurrence(val week: Int, val start: Instant, val end: Instant, utcDay: Long) {
+        /** 起止时刻相对当天 UTC 零点的秒数；相同即可并进同一条 RRULE。 */
+        val timeOfDay = (start.epochSecond - utcDay * 86_400) to (end.epochSecond - utcDay * 86_400)
+    }
 
     /** 课块 UUID 通常已稳定；无 UUID 的测试/旧数据也用内容生成稳定 UID，便于重复导出去重。 */
     private fun stableUid(

@@ -127,6 +127,39 @@ class IcsCalendarTest {
     }
 
     @Test
+    fun `跨夏令时切换按偏移分段，本地时间不变`() {
+        val course = Course(id = "course-1", termId = term.id, name = "英语")
+        val block = ScheduleBlock(
+            id = "block-1",
+            courseId = course.id,
+            startWeek = 1,
+            endWeek = 4,
+            dayOfWeek = 1,
+            startPeriod = 1,
+            endPeriod = 1,
+        )
+        fun build() = IcsCalendar.build(
+            text = IcsText.from(RuntimeEnvironment.getApplication()),
+            // 2026-11-01 美东退出夏令时，落在第 2 周与第 3 周之间
+            term = term.copy(firstDayEpochDay = LocalDate.of(2026, 10, 19).toEpochDay()),
+            schedule = listOf(CourseWithBlocks(course, listOf(block))),
+            periodTimes = periodTimes,
+            zoneId = ZoneId.of("America/New_York"),
+            stamp = Instant.parse("2026-09-01T00:00:00Z"),
+        )
+
+        val result = build()
+
+        assertContains(result.content, "DTSTART:20261019T120000Z\r\n")
+        assertContains(result.content, "DTSTART:20261102T130000Z\r\n")
+        assertEquals(2, result.content.split("RRULE:FREQ=WEEKLY;COUNT=2\r\n").size - 1)
+        val uids = result.content.lines().filter { it.startsWith("UID:") }
+        assertEquals(2, uids.toSet().size)
+        assertEquals(uids, build().content.lines().filter { it.startsWith("UID:") })
+        assertEquals(1, result.courseEventCount)
+    }
+
+    @Test
     fun `缺少节次时间的安排不生成午夜事件`() {
         val course = Course(id = "course-1", termId = term.id, name = "实验课")
         val block = ScheduleBlock(
