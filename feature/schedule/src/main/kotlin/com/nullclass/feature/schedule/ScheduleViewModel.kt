@@ -91,6 +91,13 @@ private data class DisplayPrefs(
     val showOtherWeek: Boolean,
 )
 
+private data class WeekInputs(
+    val term: Term?,
+    val selected: SelectedWeek?,
+    val timetableName: String?,
+    val today: LocalDate,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ScheduleViewModel @Inject constructor(
@@ -101,8 +108,6 @@ class ScheduleViewModel @Inject constructor(
     timetableRepository: TimetableRepository,
     wallpaperStore: ScheduleWallpaperStore,
 ) : ViewModel() {
-
-    private val today: LocalDate = LocalDate.now()
 
     /**
      * 用户翻到的周次**连同当时的周次编号**。null = 跟随今天自动定位。
@@ -140,10 +145,15 @@ class ScheduleViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<ScheduleUiState> =
-        combine(termRepository.observeCurrent(), selectedWeek, timetableLabel) { term, selected, timetableName ->
-            Triple(term, selected, timetableName)
+        combine(
+            termRepository.observeCurrent(),
+            selectedWeek,
+            timetableLabel,
+            dateTicker(),
+        ) { term, selected, timetableName, today ->
+            WeekInputs(term, selected, timetableName, today)
         }
-            .flatMapLatest { (term, selected, timetableName) ->
+            .flatMapLatest { (term, selected, timetableName, today) ->
                 if (term == null) {
                     flowOf(ScheduleUiState.NoTerm)
                 } else {
@@ -208,7 +218,10 @@ class ScheduleViewModel @Inject constructor(
      * 又按旧编号收下——这个选择就永远跟着用户走了。
      */
     internal fun selectWeek(week: Int, numbering: WeekNumbering) {
-        selectedWeek.value = SelectedWeek(numbering, week)
+        val todayWeek = (uiState.value as? ScheduleUiState.Ready)
+            ?.takeIf { WeekNumbering.of(it.term) == numbering }
+            ?.todayWeek
+        selectedWeek.value = selectionFor(week, numbering, todayWeek)
     }
 
     /** 回到本周（恢复自动跟随）。 */

@@ -1,6 +1,11 @@
 package com.nullclass.feature.schedule
 
 import com.nullclass.core.model.Term
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import java.time.LocalDate
 
 /**
  * 周次编号的身份：决定「第 N 周是哪几天」的只有学期身份与开学日。
@@ -44,3 +49,18 @@ internal fun SelectedWeek?.weekIn(current: WeekNumbering): Int? =
  */
 internal fun resolveVisibleWeek(selected: Int?, todayWeek: Int?, totalWeeks: Int): Int =
     (selected ?: todayWeek ?: 1).coerceIn(1, totalWeeks)
+
+/**
+ * 翻页落定后要记住的选择。落在本周记 null（继续跟随今天）：「回到本周」的翻页动画落定后
+ * 也会走到这里，记成固定周次的话跨周就停在旧的那一周了。
+ */
+internal fun selectionFor(week: Int, numbering: WeekNumbering, todayWeek: Int?): SelectedWeek? =
+    if (week == todayWeek) null else SelectedWeek(numbering, week)
+
+/** 今天的日期，跨天后再发一次（进程过夜存活时周次与今天列要跟着走；做法同今日页的分钟节拍）。 */
+internal fun dateTicker(now: () -> LocalDate = LocalDate::now): Flow<LocalDate> = flow {
+    while (true) {
+        emit(now())
+        delay(60_000)
+    }
+}.distinctUntilChanged()

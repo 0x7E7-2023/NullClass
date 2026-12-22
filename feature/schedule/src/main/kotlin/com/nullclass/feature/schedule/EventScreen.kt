@@ -56,6 +56,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,7 +105,8 @@ fun EventScreen(
     val today = remember { LocalDate.now() }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
     var selectedDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    var editing by remember { mutableStateOf<CalendarEvent?>(null) }
+    // 可保存：旋转重建后弹窗仍在，里面各字段的 rememberSaveable 才有机会恢复
+    var editing by rememberSaveable(stateSaver = EditingEventSaver) { mutableStateOf<CalendarEvent?>(null) }
     var deleteTarget by remember { mutableStateOf<CalendarEvent?>(null) }
 
     Scaffold(
@@ -235,6 +237,34 @@ fun EventScreen(
         )
     }
 }
+
+/** 编辑弹窗里的日程草稿；没在编辑时存空列表（即不保存）。 */
+internal val EditingEventSaver = listSaver<CalendarEvent?, Any?>(
+    save = { event ->
+        if (event == null) {
+            emptyList()
+        } else {
+            listOf(
+                event.id,
+                event.title,
+                event.dateEpochDay,
+                event.startMinuteOfDay,
+                event.note,
+                event.remindLeadMinutes,
+            )
+        }
+    },
+    restore = {
+        CalendarEvent(
+            id = it[0] as String,
+            title = it[1] as String,
+            dateEpochDay = it[2] as Long,
+            startMinuteOfDay = it[3] as Int?,
+            note = it[4] as String?,
+            remindLeadMinutes = it[5] as Int?,
+        )
+    },
+)
 
 /** 新日程默认：选中日、下一个整点（23 点后取 23:59，不落在过去）、提前 15 分钟提醒。 */
 private fun newEvent(day: Long): CalendarEvent {
