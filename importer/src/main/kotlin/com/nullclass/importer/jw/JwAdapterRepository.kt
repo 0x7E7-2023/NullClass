@@ -26,8 +26,9 @@ class JwAdapterRepository(
      * @return 被新官方库遮住的用户适配器 key（同名时官方优先，需要告知用户）
      */
     fun replaceBuiltin(bundle: JwLibraryBundle): List<String> {
-        val shadowed = store.list().adapters.map { it.key }.filter { key -> bundle.adapters.any { it.key == key } }
-        library = bundle
+        val merged = bundle.keepingSkippedFrom(library)
+        val shadowed = store.list().adapters.map { it.key }.filter { key -> merged.adapters.any { it.key == key } }
+        library = merged
         return shadowed
     }
 

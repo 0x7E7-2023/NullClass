@@ -109,7 +109,7 @@ object JwOfficialLibrary {
     ): JwLibraryBundle {
         if (!verify(zip, signature, publicKeyBase64)) throw JwPackageException("适配器库签名校验失败，已丢弃")
         val files = unzip(zip)
-        val bundle = JwBuiltinLibrary.loadFrom(appVersionCode) { files[it] }
+        val bundle = JwBuiltinLibrary.loadFrom(appVersionCode, skipTooNew = true) { files[it] }
         val version = bundle.version
         if (version == null || !isValidVersion(version)) throw JwPackageException("适配器库缺少合法的版本号")
         if (expectedVersion != null && version != expectedVersion) {

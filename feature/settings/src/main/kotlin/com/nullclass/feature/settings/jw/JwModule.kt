@@ -52,7 +52,7 @@ object JwModule {
         // ponytail: 首次注入时同步验签+解包（约几十 ms，与内置库加载同量级）；卡顿明显再挪到 Application 异步套用
         val downloaded = officialStore.load(appVersionCode)
         val builtin = if (downloaded != null && JwOfficialLibrary.compareVersions(downloaded.version, bundled.version) > 0) {
-            downloaded
+            downloaded.keepingSkippedFrom(bundled)
         } else {
             bundled
         }

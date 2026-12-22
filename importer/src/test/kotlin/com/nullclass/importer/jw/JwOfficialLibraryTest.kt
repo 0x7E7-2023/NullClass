@@ -77,6 +77,24 @@ class JwOfficialLibraryTest {
     }
 
     @Test
+    fun `热更新跳过要求更高应用版本的适配器 有旧版则保留`() {
+        val zip = libraryZip("2.0")
+        val strict = JwBuiltinLibrary.loadLibrary(Int.MAX_VALUE)
+        val needed = strict.adapters.maxOf { it.manifest.minAppVersionCode }
+        val tooNew = strict.adapters.filter { it.manifest.minAppVersionCode == needed }.map { it.key }.toSet()
+
+        val bundle = JwOfficialLibrary.load(zip, sign(zip), needed - 1, "2.0", publicKey)
+
+        assertEquals(tooNew, bundle.skipped)
+        assertEquals(strict.adapters.size - tooNew.size, bundle.adapters.size)
+        assertEquals(
+            strict.adapters.map { it.key }.toSet(),
+            bundle.keepingSkippedFrom(strict).adapters.map { it.key }.toSet(),
+        )
+        assertFailsWith<JwManifestException> { JwBuiltinLibrary.loadLibrary(needed - 1) }
+    }
+
+    @Test
     fun `versions compare numerically and null is oldest`() {
         assertTrue(JwOfficialLibrary.compareVersions("2026.10.1", "2026.9.30") > 0)
         assertEquals(0, JwOfficialLibrary.compareVersions("1.0", "1"))
