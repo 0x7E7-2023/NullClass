@@ -9,6 +9,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -31,6 +32,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
+                // 闹钟被系统推迟时兜底任务可能已经发过
+                if (tag in userPrefs.sentReminderKeys.first()) return@launch
                 // 未授权 POST_NOTIFICATIONS 时 post 返回 false、不落键，
                 // 与 Worker 路径一致：之后授权了还能由迟发补发补上
                 if (ReminderNotifier.post(appContext, tag, title, text)) {
