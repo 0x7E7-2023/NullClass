@@ -8,10 +8,11 @@ import com.nullclass.core.data.prefs.UserPreferencesRepository
 import com.nullclass.core.ui.R as CoreR
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
 
 /**
  * 课前提醒通知本体：每条提醒一个 Worker（ReminderScheduler 入队，幂等 uniqueWork）。
- * 发出后落「已发送」键，迟发补发用它去重。
+ * 发出后落「已发送」键，迟发补发和本任务都用它去重（精确路径下本任务只是闹钟的兜底）。
  */
 @HiltWorker
 class ClassStartWorker @AssistedInject constructor(
@@ -26,6 +27,9 @@ class ClassStartWorker @AssistedInject constructor(
         val periodLabel = inputData.getString(KEY_PERIOD_LABEL).orEmpty()
         val startTimeLabel = inputData.getString(KEY_START_TIME_LABEL).orEmpty()
         val tag = notificationTag()
+        // 下课后才轮到执行（长时间关机）就不发；旧版本入队的任务没有这个字段，照旧发
+        if (System.currentTimeMillis() >= inputData.getLong(KEY_END_AT, Long.MAX_VALUE)) return Result.success()
+        if (tag in userPrefs.sentReminderKeys.first()) return Result.success()
 
         val separator = applicationContext.getString(CoreR.string.common_separator)
         val text = listOf(periodLabel, location).filter { it.isNotBlank() }.joinToString(separator)
@@ -47,5 +51,6 @@ class ClassStartWorker @AssistedInject constructor(
         const val KEY_START_TIME_LABEL = "startTimeLabel"
         const val KEY_BLOCK_ID = "blockId"
         const val KEY_START_AT = "startAt"
+        const val KEY_END_AT = "endAt"
     }
 }

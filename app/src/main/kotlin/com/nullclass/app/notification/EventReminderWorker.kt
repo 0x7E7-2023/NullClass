@@ -18,6 +18,8 @@ class EventReminderWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val tag = inputData.getString(KEY_TAG) ?: return Result.success()
+        // 过期才轮到执行（长时间关机）就不发；旧版本入队的任务没有这个字段，照旧发
+        if (System.currentTimeMillis() >= inputData.getLong(KEY_EXPIRES_AT, Long.MAX_VALUE)) return Result.success()
         if (ReminderNotifier.post(
                 context = applicationContext,
                 tag = tag,
@@ -35,5 +37,6 @@ class EventReminderWorker @AssistedInject constructor(
         const val KEY_TAG = "tag"
         const val KEY_TITLE = "title"
         const val KEY_TEXT = "text"
+        const val KEY_EXPIRES_AT = "expiresAt"
     }
 }

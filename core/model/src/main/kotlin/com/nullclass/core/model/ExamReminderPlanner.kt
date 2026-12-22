@@ -3,6 +3,7 @@ package com.nullclass.core.model
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** 一场考试的一次通知排程。日期不带具体时刻的考试以当天 08:00 作为计算基准。 */
 data class PlannedExamReminder(
@@ -66,12 +67,24 @@ object ExamReminderPlanner {
         return result.sortedWith(compareBy<PlannedExamReminder> { it.remindAtMillis }.thenBy { it.exam.exam.id })
     }
 
-    /** 通知键同时用于 WorkManager 唯一任务和已发送记录，最后一段始终是时间戳。 */
-    fun reminderTag(examId: String, remindAtMillis: Long): String =
-        "exam:$examId:$remindAtMillis"
+    /**
+     * 通知键同时用于 WorkManager 唯一任务和已发送记录，最后一段始终是时间戳。
+     * 用提醒的本地日期时间（按 UTC 折算）：换时区后键不变，同一天改了考试时间则是新键。
+     * `local` 段用来和旧格式区分：否则考试推迟的时长恰好等于时区偏移时，会撞上自己刚记的键。
+     */
+    fun reminderTag(planned: PlannedExamReminder, zone: ZoneId = ZoneId.systemDefault()): String =
+        "exam:${planned.exam.exam.id}:local:${localKeyMillis(planned.remindAtMillis, zone)}"
 
-    fun reminderTag(planned: PlannedExamReminder): String =
-        reminderTag(planned.exam.exam.id, planned.remindAtMillis)
+    fun isAlreadySent(
+        planned: PlannedExamReminder,
+        sentKeys: Set<String>,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean = reminderTag(planned, zone) in sentKeys ||
+        // 旧版本按绝对时刻记的键
+        "exam:${planned.exam.exam.id}:${planned.remindAtMillis}" in sentKeys
+
+    internal fun localKeyMillis(epochMillis: Long, zone: ZoneId): Long =
+        Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDateTime().toInstant(ZoneOffset.UTC).toEpochMilli()
 
     fun uniqueWorkName(examId: String, remindAtMillis: Long): String =
         "exam_reminder_${examId}_$remindAtMillis"

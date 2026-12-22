@@ -13,6 +13,7 @@ import com.nullclass.app.R
 import com.nullclass.core.model.ExamFormat
 import com.nullclass.core.ui.i18n.DateText
 import com.nullclass.core.model.ExamReminderPlanner
+import com.nullclass.core.model.ReminderPlanner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import java.time.Duration
@@ -46,8 +47,8 @@ class ExamReminderScheduler @Inject constructor(
                 leadMinutes = leadMinutes,
                 zone = ZoneId.systemDefault(),
             ).forEach { planned ->
+                if (ExamReminderPlanner.isAlreadySent(planned, sentKeys)) return@forEach
                 val reminderTag = ExamReminderPlanner.reminderTag(planned)
-                if (reminderTag in sentKeys) return@forEach
 
                 val uniqueName = ExamReminderPlanner.uniqueWorkName(
                     planned.exam.exam.id,
@@ -62,6 +63,8 @@ class ExamReminderScheduler @Inject constructor(
                         .setInputData(
                             workDataOf(
                                 ExamReminderWorker.KEY_TAG to reminderTag,
+                                ExamReminderWorker.KEY_EXPIRES_AT to
+                                    ReminderPlanner.reminderExpiresAt(planned.examAtMillis, planned.remindAtMillis),
                                 ExamReminderWorker.KEY_COURSE_NAME to planned.exam.course.name,
                                 ExamReminderWorker.KEY_EXAM_TITLE to planned.exam.exam.title,
                                 ExamReminderWorker.KEY_DATE_LABEL to

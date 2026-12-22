@@ -9,6 +9,7 @@ import androidx.work.workDataOf
 import com.nullclass.core.data.prefs.UserPreferencesRepository
 import com.nullclass.core.data.repository.CalendarEventRepository
 import com.nullclass.core.model.EventReminderPlanner
+import com.nullclass.core.model.ReminderPlanner
 import com.nullclass.app.R
 import com.nullclass.core.ui.R as CoreR
 import com.nullclass.core.ui.i18n.DateText
@@ -35,8 +36,8 @@ class EventReminderScheduler @Inject constructor(
 
         val events = eventRepository.getFrom(LocalDate.now().toEpochDay())
         EventReminderPlanner.upcoming(events, fromMillis = now).forEach { planned ->
+            if (EventReminderPlanner.isAlreadySent(planned, sentKeys)) return@forEach
             val tag = EventReminderPlanner.reminderTag(planned)
-            if (tag in sentKeys) return@forEach
             val uniqueName = EventReminderPlanner.uniqueWorkName(planned)
             val event = planned.event
             val text = listOf(
@@ -57,6 +58,8 @@ class EventReminderScheduler @Inject constructor(
                     .setInputData(
                         workDataOf(
                             EventReminderWorker.KEY_TAG to tag,
+                            EventReminderWorker.KEY_EXPIRES_AT to
+                                ReminderPlanner.reminderExpiresAt(planned.eventAtMillis, planned.remindAtMillis),
                             EventReminderWorker.KEY_TITLE to event.title,
                             EventReminderWorker.KEY_TEXT to text,
                         ),

@@ -43,6 +43,29 @@ class EventReminderPlannerTest {
         val planned = EventReminderPlanner.upcoming(listOf(event("e", today, 14 * 60, 30)), now, zone = zone)
         assertEquals(1, planned.size)
         assertTrue(planned[0].remindAtMillis < now)
-        assertTrue(EventReminderPlanner.reminderTag(planned[0]).endsWith(":${planned[0].remindAtMillis}"))
+        val localAsUtc = planned[0].remindAtMillis + 8 * 3600_000L
+        assertTrue(EventReminderPlanner.reminderTag(planned[0], zone).endsWith(":$localAsUtc"))
+    }
+
+    @Test
+    fun `已发送判定 - 换时区认得出，同日改时间算新提醒，旧格式键仍认`() {
+        fun plan(start: Int, z: ZoneOffset) = EventReminderPlanner.upcoming(
+            listOf(event("e", today, start, 30)), today.atStartOfDay(z).toInstant().toEpochMilli(), zone = z,
+        ).single()
+        val sent = setOf(EventReminderPlanner.reminderTag(plan(14 * 60, zone), zone))
+        val west = ZoneOffset.ofHours(-5)
+        assertTrue(EventReminderPlanner.isAlreadySent(plan(14 * 60, west), sent, west))
+        assertTrue(!EventReminderPlanner.isAlreadySent(plan(16 * 60, zone), sent, zone))
+        // 推迟的时长恰好等于时区偏移，也不能和旧格式键撞上
+        assertTrue(!EventReminderPlanner.isAlreadySent(plan(22 * 60, zone), sent, zone))
+        val old = plan(14 * 60, zone)
+        assertTrue(EventReminderPlanner.isAlreadySent(old, setOf("event:e:${old.remindAtMillis}"), zone))
+    }
+
+    @Test
+    fun `过期时刻 - 提前提醒开始即作废，准点提醒留余量`() {
+        val start = millis(today, 14 * 60)
+        assertEquals(start, ReminderPlanner.reminderExpiresAt(start, start - 60_000L))
+        assertEquals(start + ReminderPlanner.LATE_CATCHUP_WINDOW_MS, ReminderPlanner.reminderExpiresAt(start, start))
     }
 }

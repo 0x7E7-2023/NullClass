@@ -53,8 +53,17 @@ object EventReminderPlanner {
         }.sortedWith(compareBy<PlannedEventReminder> { it.remindAtMillis }.thenBy { it.event.id })
     }
 
-    fun reminderTag(planned: PlannedEventReminder): String =
-        "event:${planned.event.id}:${planned.remindAtMillis}"
+    /** 键的口径同 [ExamReminderPlanner.reminderTag]。 */
+    fun reminderTag(planned: PlannedEventReminder, zone: ZoneId = ZoneId.systemDefault()): String =
+        "event:${planned.event.id}:local:${ExamReminderPlanner.localKeyMillis(planned.remindAtMillis, zone)}"
+
+    fun isAlreadySent(
+        planned: PlannedEventReminder,
+        sentKeys: Set<String>,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean = reminderTag(planned, zone) in sentKeys ||
+        // 旧版本按绝对时刻记的键
+        "event:${planned.event.id}:${planned.remindAtMillis}" in sentKeys
 
     fun uniqueWorkName(planned: PlannedEventReminder): String =
         "event_reminder_${planned.event.id}_${planned.remindAtMillis}"

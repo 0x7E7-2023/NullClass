@@ -20,6 +20,8 @@ class ExamReminderWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         val tag = inputData.getString(KEY_TAG) ?: return Result.success()
+        // 过期才轮到执行（长时间关机）就不发；旧版本入队的任务没有这个字段，照旧发
+        if (System.currentTimeMillis() >= inputData.getLong(KEY_EXPIRES_AT, Long.MAX_VALUE)) return Result.success()
         val courseName = inputData.getString(KEY_COURSE_NAME).orEmpty()
         val examTitle = inputData.getString(KEY_EXAM_TITLE).orEmpty()
         val dateLabel = inputData.getString(KEY_DATE_LABEL).orEmpty()
@@ -55,6 +57,7 @@ class ExamReminderWorker @AssistedInject constructor(
         const val KEY_TIME_LABEL = "timeLabel"
         const val KEY_LOCATION = "location"
         const val KEY_SEAT = "seat"
+        const val KEY_EXPIRES_AT = "expiresAt"
     }
 }
 

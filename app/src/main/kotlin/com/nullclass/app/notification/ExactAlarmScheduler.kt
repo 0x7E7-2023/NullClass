@@ -57,7 +57,7 @@ class ExactAlarmScheduler @Inject constructor(
             try {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, reminder.remindAtMillis, pi)
             } catch (e: SecurityException) {
-                // 授权在排程中途被收回：本条放弃，reschedule 入口处会回落 WorkManager
+                // 授权在排程中途被收回：本条放弃，由 ReminderScheduler 排的兜底任务接手
                 Log.w(TAG, "setExact failed for ${reminder.tag}", e)
             } catch (e: Exception) {
                 Log.w(TAG, "setExact failed for ${reminder.tag}", e)

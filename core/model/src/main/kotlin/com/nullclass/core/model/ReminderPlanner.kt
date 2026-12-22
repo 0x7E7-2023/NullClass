@@ -26,7 +26,7 @@ object ReminderPlanner {
      */
     const val SENT_KEY_TOLERANCE_MS: Long = 24L * 3600 * 1000
 
-    /** 单次调课挪进来的那次课的提醒键后缀，见 [upcoming]。 */
+    /** 单次调课挪进来的那次课的提醒键后缀（后面接 [ClassMove.id]），见 [upcoming]。 */
     const val MOVED_KEY_SUFFIX = "#moved"
 
     /**
@@ -41,6 +41,11 @@ object ReminderPlanner {
     fun isAlreadySent(upcoming: UpcomingClass, sentKeys: Set<String>): Boolean {
         val prefix = "${upcoming.block.id}:"
         val start = upcoming.startAtMillis
+        // 旧版本给挪入的课记的键不带调课 id：只认时刻完全一致的，免得升级后再发一次
+        if (MOVED_KEY_SUFFIX in upcoming.block.id) {
+            val legacyId = upcoming.block.id.substringBefore(MOVED_KEY_SUFFIX) + MOVED_KEY_SUFFIX
+            if ("$legacyId:$start" in sentKeys) return true
+        }
         return sentKeys.any { key ->
             if (!key.startsWith(prefix)) return@any false
             val epoch = key.removePrefix(prefix).toLongOrNull() ?: return@any false
@@ -67,6 +72,13 @@ object ReminderPlanner {
         if (nowMillis - upcoming.startAtMillis > windowMs) return false
         return !isAlreadySent(upcoming, sentKeys)
     }
+
+    /**
+     * 考试 / 日程提醒任务过了这个时刻才执行（长时间关机后开机）就不再发。
+     * 提前提醒：开始了就作废；准点提醒本来就在开始时刻触发，给 [LATE_CATCHUP_WINDOW_MS] 的余量。
+     */
+    fun reminderExpiresAt(startAtMillis: Long, remindAtMillis: Long): Long =
+        if (remindAtMillis < startAtMillis) startAtMillis else startAtMillis + LATE_CATCHUP_WINDOW_MS
 
     /** 通知 tag（也是已发送去重键）：blockId:startAt。 */
     fun reminderTag(upcoming: UpcomingClass): String =
@@ -109,11 +121,13 @@ object ReminderPlanner {
             val base = DayOverrides.blocksOn(term, schedule, dayOverrides, day.toEpochDay())
             val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
 
-            // 挪进来的那次换一个提醒键：同 block.id 会被 [isAlreadySent] 的 24h 容差当成原来那次
-            // （原时刻已提醒过、再挪到 24h 内时就静默不提醒了）。block.id 在提醒里只当键用。
-            val placedToday = ClassMoves.withoutMovedAway(base, classMoves, day.toEpochDay()) +
-                ClassMoves.movedIn(term, schedule, classMoves, day.toEpochDay())
-                    .map { it.copy(block = it.block.copy(id = it.block.id + MOVED_KEY_SUFFIX)) }
+            // 挪进来的每次课各用一个提醒键：同键会被 [isAlreadySent] 的 24h 容差当成同一节
+            // （原来那次、或同一课块的另一次调课发过后，这次就静默不提醒了）。block.id 在提醒里只当键用。
+            val movedIn = classMoves.filter { it.toEpochDay == day.toEpochDay() }.flatMap { move ->
+                ClassMoves.movedIn(term, schedule, listOf(move), day.toEpochDay())
+                    .map { it.copy(block = it.block.copy(id = it.block.id + MOVED_KEY_SUFFIX + move.id)) }
+            }
+            val placedToday = ClassMoves.withoutMovedAway(base, classMoves, day.toEpochDay()) + movedIn
             for (placed in placedToday) {
                 val startTime = timesByIndex[placed.block.startPeriod] ?: continue
                 val endTime = timesByIndex[placed.block.endPeriod] ?: continue

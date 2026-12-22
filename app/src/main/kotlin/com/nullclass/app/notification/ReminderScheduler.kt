@@ -1,6 +1,7 @@
 package com.nullclass.app.notification
 
 import android.content.Context
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -33,7 +34,9 @@ import javax.inject.Singleton
  * - 跳过日期（节假日/手动）里的课不排（[ReminderPlanner.upcoming] 过滤）
  * - 串课（调休）当天排的是来源日的课，时刻按当天的作息（同上，口径在 core:model）
  * - uniqueWork 名 / 闹钟 URI 都含 blockId+startAt 保证幂等；先入队、再按名单取消不再需要的
- * - remindAt 已过但课未开始（仅 WorkManager 路径）→ 重新入队立即发；
+ * - 精确路径另留一份晚 [EXACT_FALLBACK_DELAY_MS] 的 WorkManager 兜底：收回精确闹钟授权时系统
+ *   取消全部闹钟、结束进程且不发广播。[ClassStartWorker] 执行前查已发送键，正常情况不双发
+ * - remindAt 已过但课未开始 → WorkManager 任务（精确路径下是兜底任务）补入队；
  *   课已开始 → 按 [ReminderPlanner.shouldSendLate] 判定补发「已开始」迟发通知
  */
 @Singleton
@@ -88,15 +91,24 @@ class ReminderScheduler @Inject constructor(
             )
 
             if (exactAlarmScheduler.canUseExact()) {
-                // 精确路径：先清 WorkManager 侧全部课程提醒（防双发），再排闹钟。
-                // remindAt 已过的不再补排——错过即错过，与系统闹钟口径一致；
-                // 迟发补发判定两条路径共用。
-                cancelEnqueuedClassWork(wm)
-                val reminders = planned
+                // 精确路径：排闹钟 + 兜底任务；非兜底的旧任务不在 desired 里，末尾取消。
+                // remindAt 已过的不再补排闹钟，由兜底任务发；迟发补发判定两条路径共用。
+                val pending = planned
                     .filter { it.startAtMillis > now }
                     .filter { !ReminderPlanner.isAlreadySent(it, sentKeys) }
-                    .map { it.toExactReminder(leadMinutes, zone) }
-                exactAlarmScheduler.reschedule(reminders, now)
+                exactAlarmScheduler.reschedule(pending.map { it.toExactReminder(leadMinutes, zone) }, now)
+                pending.forEach { upcoming ->
+                    val remindAt = upcoming.startAtMillis - leadMinutes * 60_000L
+                    val data = upcoming.toWorkData(zone)
+                    // 名字带上触发时刻和内容：没变化的重排靠 KEEP 原样保留，改了就换名、旧的被取消
+                    val name = uniqueNameOf(upcoming.block.id, upcoming.startAtMillis) +
+                        "_fallback_${(data.keyValueMap + ("remindAt" to remindAt)).hashCode()}"
+                    enqueueClassWork(
+                        wm, name, ExistingWorkPolicy.KEEP,
+                        remindAt + EXACT_FALLBACK_DELAY_MS - now, data,
+                    )
+                    desired += name
+                }
                 planned
                     .filter { it.startAtMillis <= now }
                     .forEach { sendLateIfNeeded(it, sentKeys) }
@@ -115,32 +127,10 @@ class ReminderScheduler @Inject constructor(
                         // 重入队会复活已划掉的通知，或换时区后立即重复通知
                         return@forEach
                     }
-                    val startMinuteOfDay = Instant.ofEpochMilli(upcoming.startAtMillis)
-                        .atZone(zone).toLocalTime().let { it.hour * 60 + it.minute }
                     val name = uniqueNameOf(upcoming.block.id, upcoming.startAtMillis)
-                    wm.enqueueUniqueWork(
-                        name,
-                        ExistingWorkPolicy.REPLACE,
-                        OneTimeWorkRequestBuilder<ClassStartWorker>()
-                            // remindAt 已过（原任务被压住）时入队即发，
-                            // 迟到几分钟的「9:00 · 高数」也比静默丢失强
-                            .setInitialDelay(Duration.ofMillis((remindAt - now).coerceAtLeast(0)))
-                            .setInputData(
-                                workDataOf(
-                                    ClassStartWorker.KEY_COURSE_NAME to upcoming.course.name,
-                                    ClassStartWorker.KEY_LOCATION to (upcoming.block.location ?: ""),
-                                    ClassStartWorker.KEY_PERIOD_LABEL to
-                                        ScheduleText.periodRange(context, upcoming.block),
-                                    ClassStartWorker.KEY_START_TIME_LABEL to ScheduleFormat.minuteLabel(startMinuteOfDay),
-                                    ClassStartWorker.KEY_BLOCK_ID to upcoming.block.id,
-                                    ClassStartWorker.KEY_START_AT to upcoming.startAtMillis,
-                                ),
-                            )
-                            .addTag(TAG_CLASS_REMINDER)
-                            // 名单标记：取消阶段据此识别这条 work 还需不需要
-                            .addTag(name)
-                            .build(),
-                    )
+                    // remindAt 已过（原任务被压住）时入队即发，
+                    // 迟到几分钟的「9:00 · 高数」也比静默丢失强
+                    enqueueClassWork(wm, name, ExistingWorkPolicy.REPLACE, remindAt - now, upcoming.toWorkData(zone))
                     desired += name
                 }
             }
@@ -151,7 +141,6 @@ class ReminderScheduler @Inject constructor(
 
         // 只取消不再需要的（课被删 / 换学期 / 提前量改档 / 提醒关闭 desired 为空全取消）。
         // 只看 ENQUEUED：已执行（SUCCEEDED）和正在跑的（RUNNING）不碰。
-        // 精确路径在上面已单独清过，desired 为空时这里同样把残留清干净。
         wm.getWorkInfosByTag(TAG_CLASS_REMINDER).get()
             .filter { it.state == WorkInfo.State.ENQUEUED }
             .forEach { info ->
@@ -164,11 +153,38 @@ class ReminderScheduler @Inject constructor(
         examReminderScheduler.reschedule()
     }
 
-    /** WorkManager 侧课程提醒全部取消（切精确路径时防双发）。 */
-    private fun cancelEnqueuedClassWork(wm: WorkManager) {
-        wm.getWorkInfosByTag(TAG_CLASS_REMINDER).get()
-            .filter { it.state == WorkInfo.State.ENQUEUED }
-            .forEach { wm.cancelWorkById(it.id) }
+    private fun enqueueClassWork(
+        wm: WorkManager,
+        name: String,
+        policy: ExistingWorkPolicy,
+        delayMillis: Long,
+        data: Data,
+    ) {
+        wm.enqueueUniqueWork(
+            name,
+            policy,
+            OneTimeWorkRequestBuilder<ClassStartWorker>()
+                .setInitialDelay(Duration.ofMillis(delayMillis.coerceAtLeast(0)))
+                .setInputData(data)
+                .addTag(TAG_CLASS_REMINDER)
+                // 名单标记：取消阶段据此识别这条 work 还需不需要
+                .addTag(name)
+                .build(),
+        )
+    }
+
+    private fun UpcomingClass.toWorkData(zone: ZoneId): Data {
+        val startMinuteOfDay = Instant.ofEpochMilli(startAtMillis)
+            .atZone(zone).toLocalTime().let { it.hour * 60 + it.minute }
+        return workDataOf(
+            ClassStartWorker.KEY_COURSE_NAME to course.name,
+            ClassStartWorker.KEY_LOCATION to (block.location ?: ""),
+            ClassStartWorker.KEY_PERIOD_LABEL to ScheduleText.periodRange(context, block),
+            ClassStartWorker.KEY_START_TIME_LABEL to ScheduleFormat.minuteLabel(startMinuteOfDay),
+            ClassStartWorker.KEY_BLOCK_ID to block.id,
+            ClassStartWorker.KEY_START_AT to startAtMillis,
+            ClassStartWorker.KEY_END_AT to endAtMillis,
+        )
     }
 
     /** 迟发补发：判定过的课直接投「已开始」通知并落键；没赶上的静默跳过。 */
@@ -206,6 +222,7 @@ class ReminderScheduler @Inject constructor(
     companion object {
         const val TAG_CLASS_REMINDER = "class_reminder"
         const val HORIZON_DAYS = 14
+        private const val EXACT_FALLBACK_DELAY_MS = 5L * 60_000
 
         fun uniqueNameOf(blockId: String, startAtMillis: Long): String =
             "class_reminder_$blockId" + "_$startAtMillis"

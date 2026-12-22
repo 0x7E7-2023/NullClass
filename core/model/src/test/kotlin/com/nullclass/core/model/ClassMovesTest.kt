@@ -75,6 +75,21 @@ class ClassMovesTest {
     }
 
     @Test
+    fun `提醒 - 同一课块的两次调课各有自己的键`() {
+        val first = move.copy(id = 1)
+        val second = move.copy(id = 2, fromEpochDay = move.fromEpochDay + 7, toStartPeriod = 7, toEndPeriod = 8)
+        val from = LocalDate.of(2026, 10, 11).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val (a, b) = ReminderPlanner.upcoming(
+            term, schedule, times, from, horizonDays = 0, zone = ZoneOffset.UTC, classMoves = listOf(first, second),
+        )
+        val sent = setOf(ReminderPlanner.reminderTag(a))
+        assertTrue(ReminderPlanner.isAlreadySent(a, sent))
+        assertTrue(!ReminderPlanner.isAlreadySent(b, sent))
+        // 升级前记下的键不带调课 id
+        assertTrue(ReminderPlanner.isAlreadySent(a, setOf("b1#moved:${a.startAtMillis}")))
+    }
+
+    @Test
     fun `目标日在学期外或原课块已删时不凭空造课`() {
         val outside = move.copy(toEpochDay = day(8, 1))
         assertTrue(ClassMoves.movedIn(term, schedule, listOf(outside), day(8, 1)).isEmpty())

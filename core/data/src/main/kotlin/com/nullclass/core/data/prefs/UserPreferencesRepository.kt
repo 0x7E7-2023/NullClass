@@ -277,7 +277,7 @@ class UserPreferencesRepository @Inject constructor(
 
     /**
      * 已实际发出的提醒通知 tag 集合（课程/考试各自的 reminder tag），迟发补发用它去重，
-     * 防止每次重排都复活用户已划掉的通知。写入时顺手清掉 24h 前的旧键，集合不会无限膨胀。
+     * 防止每次重排都复活用户已划掉的通知。写入时顺手清掉 48h 前的旧键，集合不会无限膨胀。
      */
     val sentReminderKeys: Flow<Set<String>> =
         context.userPrefs.data.map { it[Keys.SENT_REMINDER_KEYS] ?: emptySet() }
@@ -416,6 +416,8 @@ class UserPreferencesRepository @Inject constructor(
         const val DEFAULT_EXAM_REMINDER_LEAD_MINUTES = 24 * 60
         private const val MAX_EXAM_REMINDER_LEAD_MINUTES = 7 * 24 * 60
         private const val THEME_MODE_CACHE_KEY = "theme_mode"
-        private const val PRUNE_AFTER_MS = 24L * 3600 * 1000
+        // 考试 / 日程键的时间戳是本地时间按 UTC 折算的，与真实时刻最多差 14h；
+        // 要比最长的提前量 24h 多留出这段，否则开考前键就被清掉、提醒再发一次
+        private const val PRUNE_AFTER_MS = 48L * 3600 * 1000
     }
 }
