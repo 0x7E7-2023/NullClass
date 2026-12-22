@@ -31,7 +31,10 @@ fun buildWidgetAgenda(
     )
 }
 
-/** 节次相邻（含重叠）的同一门课合成一行，教务拆成 1-2 / 3-4 的连堂会并掉。 */
+/**
+ * 节次相邻（含重叠）的同一门课合成一行，教务拆成 1-2 / 3-4 的连堂会并掉。
+ * 跨上午 / 下午 / 晚上（中间是饭点）或两段地点不同的不并。
+ */
 internal fun mergeConsecutiveSameCourse(
     entries: List<TodaySnapshot.TodayEntry>,
 ): List<TodaySnapshot.TodayEntry> {
@@ -53,16 +56,22 @@ internal fun mergeConsecutiveSameCourse(
 
 private fun canMerge(a: TodaySnapshot.TodayEntry, b: TodaySnapshot.TodayEntry): Boolean =
     a.placed.course.id == b.placed.course.id &&
-        b.placed.block.startPeriod <= a.placed.block.endPeriod + 1
+        b.placed.block.startPeriod <= a.placed.block.endPeriod + 1 &&
+        a.session == b.session &&
+        sameOrBlank(a.placed.block.location, b.placed.block.location)
+
+private fun sameOrBlank(a: String?, b: String?): Boolean = a.isNullOrBlank() || b.isNullOrBlank() || a == b
 
 private fun TodaySnapshot.TodayEntry.mergeEnd(next: TodaySnapshot.TodayEntry): TodaySnapshot.TodayEntry {
     val loc = placed.block.location?.takeIf { it.isNotBlank() } ?: next.placed.block.location
+    // next 可能整个嵌在本段里，结束取晚的那个
+    val later = if (next.endMinuteOfDay > endMinuteOfDay) next else this
     return copy(
-        endMinuteOfDay = next.endMinuteOfDay,
-        endTime = next.endTime,
+        endMinuteOfDay = later.endMinuteOfDay,
+        endTime = later.endTime,
         placed = placed.copy(
             block = placed.block.copy(
-                endPeriod = next.placed.block.endPeriod,
+                endPeriod = maxOf(placed.block.endPeriod, next.placed.block.endPeriod),
                 location = loc,
             ),
         ),

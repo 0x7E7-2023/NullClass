@@ -235,6 +235,28 @@ class WidgetAgendaTest {
     }
 
     @Test
+    fun `跨午休或地点不同的同一门课不合并`() {
+        val morning = entry("p1", startPeriod = 3, endPeriod = 4, startMin = 600, endMin = 700, location = "A101")
+        val afternoon = entry("p2", startPeriod = 5, endPeriod = 6, startMin = 840, endMin = 940, location = "A101")
+            .copy(session = Session.AFTERNOON)
+        assertEquals(2, mergeConsecutiveSameCourse(listOf(morning, afternoon)).size)
+        val moved = entry("p3", startPeriod = 5, endPeriod = 6, startMin = 710, endMin = 800, location = "B202")
+        assertEquals(2, mergeConsecutiveSameCourse(listOf(morning, moved)).size)
+    }
+
+    @Test
+    fun `嵌套课块合并不缩短结束时间`() {
+        val merged = mergeConsecutiveSameCourse(
+            listOf(
+                entry("p1", startPeriod = 1, endPeriod = 4, startMin = 480, endMin = 700),
+                entry("p2", startPeriod = 2, endPeriod = 3, startMin = 535, endMin = 645),
+            ),
+        ).single()
+        assertEquals(700, merged.endMinuteOfDay)
+        assertEquals(4, merged.placed.block.endPeriod)
+    }
+
+    @Test
     fun `超出配额截断并计 hidden`() {
         val snap = snapshot(
             entry("b1", courseId = "c1", startPeriod = 1, startMin = 480, endMin = 525),
