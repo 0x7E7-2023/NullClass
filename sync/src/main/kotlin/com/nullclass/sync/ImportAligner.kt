@@ -197,7 +197,7 @@ object ImportAligner {
 
     /**
      * 把这次导入的学期标成当前学期（[activationId]；null = 不动标记）。只改 incoming 一侧：
-     *  - `currentSince` = [now]：归一化按它挑当前学期，同课表的旧当前学期自然让位；
+     *  - `currentSince` 取 [now] 与本地最大值之后的较大者：归一化按它挑当前学期，别的设备时钟偏快也让位得了；
      *  - `updatedAt` = [now]：**内容也取自这次导入**（「一键刷新」纠正的开学日 / 总周数才写得进去）。
      *
      * 本地那份一个字节都不许动：`SyncEngine.mergeByKey` 相等取本地，一旦 bump 了本地时间戳，
@@ -208,14 +208,17 @@ object ImportAligner {
         incoming: ScheduleDocument,
         activationId: String?,
         now: Long,
-    ): Aligned = Aligned(
-        local = local,
-        incoming = incoming.copy(
-            terms = incoming.terms.map {
-                if (it.id == activationId) it.copy(isCurrent = true, updatedAt = now, currentSince = now) else it
-            },
-        ),
-    )
+    ): Aligned {
+        val since = maxOf(now, (local.terms.maxOfOrNull { it.currentStamp } ?: 0L) + 1)
+        return Aligned(
+            local = local,
+            incoming = incoming.copy(
+                terms = incoming.terms.map {
+                    if (it.id == activationId) it.copy(isCurrent = true, updatedAt = now, currentSince = since) else it
+                },
+            ),
+        )
+    }
 
     /**
      * v2 升级上来的用户课表 id 都是 [DefaultTimetable.ID]，导入别人的备份会把两人的课表按 id 合成一张。

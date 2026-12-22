@@ -338,8 +338,8 @@ class ImportAlignerTest {
     fun `教务导入只动当前课表的当前学期 - 别的课表的标记不碰`() {
         val local = doc(
             terms = listOf(
-                // mine 刚在导入前一刻被设为当前：让位靠导入学期的时间戳更大
-                term("mine", isCurrent = true, name = "2025-2026学年2学期", updatedAt = now - 1),
+                // mine 的时间戳与导入同刻（或别的设备时钟偏快）时也要让位
+                term("mine", isCurrent = true, name = "2025-2026学年2学期", updatedAt = now),
                 term("sis", isCurrent = true, name = "弟弟的学期", timetableId = "sibling"),
             ),
             timetables = listOf(
