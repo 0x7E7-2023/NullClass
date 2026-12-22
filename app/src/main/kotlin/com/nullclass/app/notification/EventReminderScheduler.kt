@@ -59,7 +59,7 @@ class EventReminderScheduler @Inject constructor(
                         workDataOf(
                             EventReminderWorker.KEY_TAG to tag,
                             EventReminderWorker.KEY_EXPIRES_AT to
-                                ReminderPlanner.reminderExpiresAt(planned.eventAtMillis, planned.remindAtMillis),
+                                ReminderPlanner.reminderExpiresAt(planned.eventAtMillis),
                             EventReminderWorker.KEY_TITLE to event.title,
                             EventReminderWorker.KEY_TEXT to text,
                         ),

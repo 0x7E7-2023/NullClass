@@ -63,9 +63,8 @@ class EventReminderPlannerTest {
     }
 
     @Test
-    fun `过期时刻 - 提前提醒开始即作废，准点提醒留余量`() {
+    fun `过期时刻 - 开始后仍留补发余量，Doze 推迟的短提前量提醒不丢`() {
         val start = millis(today, 14 * 60)
-        assertEquals(start, ReminderPlanner.reminderExpiresAt(start, start - 60_000L))
-        assertEquals(start + ReminderPlanner.LATE_CATCHUP_WINDOW_MS, ReminderPlanner.reminderExpiresAt(start, start))
+        assertEquals(start + ReminderPlanner.LATE_CATCHUP_WINDOW_MS, ReminderPlanner.reminderExpiresAt(start))
     }
 }

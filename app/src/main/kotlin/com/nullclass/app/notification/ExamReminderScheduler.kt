@@ -64,7 +64,7 @@ class ExamReminderScheduler @Inject constructor(
                             workDataOf(
                                 ExamReminderWorker.KEY_TAG to reminderTag,
                                 ExamReminderWorker.KEY_EXPIRES_AT to
-                                    ReminderPlanner.reminderExpiresAt(planned.examAtMillis, planned.remindAtMillis),
+                                    ReminderPlanner.reminderExpiresAt(planned.examAtMillis),
                                 ExamReminderWorker.KEY_COURSE_NAME to planned.exam.course.name,
                                 ExamReminderWorker.KEY_EXAM_TITLE to planned.exam.exam.title,
                                 ExamReminderWorker.KEY_DATE_LABEL to

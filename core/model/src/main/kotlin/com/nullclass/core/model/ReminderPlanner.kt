@@ -75,10 +75,9 @@ object ReminderPlanner {
 
     /**
      * 考试 / 日程提醒任务过了这个时刻才执行（长时间关机后开机）就不再发。
-     * 提前提醒：开始了就作废；准点提醒本来就在开始时刻触发，给 [LATE_CATCHUP_WINDOW_MS] 的余量。
+     * 提前量再短也要留余量：WorkManager 在 Doze 下会推迟，开始后 [LATE_CATCHUP_WINDOW_MS] 内仍要发出。
      */
-    fun reminderExpiresAt(startAtMillis: Long, remindAtMillis: Long): Long =
-        if (remindAtMillis < startAtMillis) startAtMillis else startAtMillis + LATE_CATCHUP_WINDOW_MS
+    fun reminderExpiresAt(startAtMillis: Long): Long = startAtMillis + LATE_CATCHUP_WINDOW_MS
 
     /** 通知 tag（也是已发送去重键）：blockId:startAt。 */
     fun reminderTag(upcoming: UpcomingClass): String =
