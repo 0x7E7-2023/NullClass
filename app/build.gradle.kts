@@ -13,8 +13,8 @@ android {
         applicationId = "com.nullclass.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "0.9.111"
+        versionCode = 51
+        versionName = "0.9.112"
     }
 
     /**
