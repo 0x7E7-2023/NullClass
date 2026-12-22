@@ -64,7 +64,6 @@ import com.nullclass.feature.edit.TermListScreen
 import com.nullclass.feature.edit.TimetableCreateScreen
 import com.nullclass.feature.edit.TimetableListScreen
 import com.nullclass.feature.exam.ExamEditScreen
-import com.nullclass.feature.exam.ExamScreen
 import com.nullclass.app.R
 import com.nullclass.feature.schedule.EventScreen
 import com.nullclass.feature.schedule.PersonalizationScreen
@@ -402,15 +401,8 @@ fun AppNavHost() {
                 )
             }
             screen(Routes.EXAMS, bottomBar = pageBottomBar, bottomBarHeight = bottomBarHeight, railMode = { useRail }) {
-                if (twoPaneProfile) {
-                    ExamTwoPane(outerNav = navController)
-                } else {
-                    ExamScreen(
-                        onAddExam = { navController.navigate(Routes.examEdit()) },
-                        onEditExam = { examId -> navController.navigate(Routes.examEdit(examId = examId)) },
-                        onEditTerm = { termId -> navController.navigate(Routes.termEdit(termId)) },
-                    )
-                }
+                // 单双栏走同一个组合点：跨 840dp 时右栏里填到一半的表单才不会丢
+                ExamTwoPane(outerNav = navController, twoPane = twoPaneProfile)
             }
             screen(Routes.PROFILE, bottomBar = pageBottomBar, bottomBarHeight = bottomBarHeight, railMode = { useRail }) {
                 // 宽屏（≥840dp）走双栏：左边入口常驻、右边显示子页。
