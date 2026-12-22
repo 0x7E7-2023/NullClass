@@ -13,12 +13,17 @@ import com.nullclass.core.ui.i18n.UiTextException
 import com.nullclass.core.ui.R as CoreR
 import com.nullclass.feature.settings.R
 import com.nullclass.feature.settings.toUiText as importIssueToUiText
+import com.nullclass.importer.BlockDto
+import com.nullclass.importer.CourseDto
 import com.nullclass.importer.ImportNoticeEntry
 import com.nullclass.importer.ImportProvenance
 import com.nullclass.importer.NullClassCodec
+import com.nullclass.importer.PeriodTimeDto
 import com.nullclass.importer.QrPayload
 import com.nullclass.importer.ScheduleDocument
 import com.nullclass.importer.ScheduleFileException
+import com.nullclass.importer.TermDto
+import com.nullclass.importer.sanitized
 import com.nullclass.importer.shiguang.ShiguangParser
 import com.nullclass.importer.wakeup.WakeUpParser
 import com.nullclass.sync.SnapshotCodec
@@ -371,39 +376,21 @@ class TransferViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(section = TransferSection.WAKEUP, busy = true, message = null) }
             val raw = readTextOrFail(uri, TransferSection.WAKEUP) ?: return@launch
-            _state.update { it.copy(busy = false) }
             try {
                 val result = WakeUpParser.parse(raw)
-                _state.update {
-                    it.copy(
-                        preview = ImportPreview(
-                            source = UiText.Res(
-                                R.string.settings_transfer_wakeup_source,
-                                displayName ?: appContext.getString(R.string.settings_transfer_wakeup_generic),
-                            ),
-                            section = TransferSection.WAKEUP,
-                            document = ScheduleDocument(
-                                deviceId = ImportProvenance.WAKEUP_IMPORT,
-                                generatedAt = System.currentTimeMillis(),
-                                terms = listOf(result.term),
-                                courses = result.courses,
-                                blocks = result.blocks,
-                                periodTimes = result.periodTimes,
-                            ),
-                            termSummaries = listOf(
-                                TermSummary(
-                                    name = result.term.name,
-                                    totalWeeks = result.term.totalWeeks,
-                                    courseCount = result.courses.size,
-                                    blockCount = result.blocks.size,
-                                    examCount = 0,
-                                ),
-                            ),
-                            warnings = result.warnings.map { it.importIssueToUiText() },
-                            activateTermName = result.term.name,
-                        ),
-                    )
-                }
+                previewMigration(
+                    deviceId = ImportProvenance.WAKEUP_IMPORT,
+                    term = result.term,
+                    courses = result.courses,
+                    blocks = result.blocks,
+                    periodTimes = result.periodTimes,
+                    source = UiText.Res(
+                        R.string.settings_transfer_wakeup_source,
+                        displayName ?: appContext.getString(R.string.settings_transfer_wakeup_generic),
+                    ),
+                    section = TransferSection.WAKEUP,
+                    warnings = result.warnings.map { it.importIssueToUiText() },
+                )
             } catch (e: Exception) {
                 showParseError(e, TransferSection.WAKEUP)
             }
@@ -420,7 +407,6 @@ class TransferViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(section = TransferSection.SHIGUANG, busy = true, message = null) }
             val raw = readTextOrFail(uri, TransferSection.SHIGUANG) ?: return@launch
-            _state.update { it.copy(busy = false) }
             previewShiguang(raw, section = TransferSection.SHIGUANG, displayName = displayName)
         }
     }
@@ -429,41 +415,50 @@ class TransferViewModel @Inject constructor(
     private fun previewShiguang(raw: String, section: TransferSection, displayName: String?) {
         try {
             val result = ShiguangParser.parse(raw, termName = termNameFromShiguangFile(displayName))
-            _state.update {
-                it.copy(
-                    section = section,
-                    preview = ImportPreview(
-                        source = UiText.Res(
-                            R.string.settings_transfer_shiguang_source,
-                            displayName ?: appContext.getString(R.string.settings_transfer_shiguang_generic),
-                        ),
-                        section = section,
-                        document = ScheduleDocument(
-                            deviceId = ImportProvenance.SHIGUANG_IMPORT,
-                            generatedAt = System.currentTimeMillis(),
-                            terms = listOf(result.term),
-                            courses = result.courses,
-                            blocks = result.blocks,
-                            periodTimes = result.periodTimes,
-                        ),
-                        termSummaries = listOf(
-                            TermSummary(
-                                name = result.term.name,
-                                totalWeeks = result.term.totalWeeks,
-                                courseCount = result.courses.size,
-                                blockCount = result.blocks.size,
-                                examCount = 0,
-                            ),
-                        ),
-                        warnings = result.warnings.map { it.importIssueToUiText() },
-                        activateTermName = result.term.name,
-                    ),
-                )
-            }
+            previewMigration(
+                deviceId = ImportProvenance.SHIGUANG_IMPORT,
+                term = result.term,
+                courses = result.courses,
+                blocks = result.blocks,
+                periodTimes = result.periodTimes,
+                source = UiText.Res(
+                    R.string.settings_transfer_shiguang_source,
+                    displayName ?: appContext.getString(R.string.settings_transfer_shiguang_generic),
+                ),
+                section = section,
+                warnings = result.warnings.map { it.importIssueToUiText() },
+            )
         } catch (e: Exception) {
             showParseError(e, section)
         }
     }
+
+    /** 第三方迁移文件（单个新学期，合并后激活）：和其他入口走同一条预览路径，删除提示才不会漏。 */
+    private fun previewMigration(
+        deviceId: String,
+        term: TermDto,
+        courses: List<CourseDto>,
+        blocks: List<BlockDto>,
+        periodTimes: List<PeriodTimeDto>,
+        source: UiText,
+        section: TransferSection,
+        warnings: List<UiText>,
+    ) = parseRaw(
+        {
+            ScheduleDocument(
+                deviceId = deviceId,
+                generatedAt = System.currentTimeMillis(),
+                terms = listOf(term),
+                courses = courses,
+                blocks = blocks,
+                periodTimes = periodTimes,
+            )
+        },
+        source = source,
+        section = section,
+        warnings = warnings,
+        activateTermName = { term.name },
+    )
 
     /** 第三方文件什么都可能有：解析层漏掉的异常也只能变成提示，不能带崩应用。 */
     private fun showParseError(e: Exception, section: TransferSection) {
@@ -594,7 +589,8 @@ class TransferViewModel @Inject constructor(
     ) {
         _state.update { it.copy(section = section, busy = true, message = null) }
         try {
-            val document = parser()
+            // 预览与写库看同一份收拾过的文档，数量才对得上
+            val document = parser().sanitized()
             if (document.terms.none { it.deletedAt == null }) {
                 _state.update {
                     it.copy(
