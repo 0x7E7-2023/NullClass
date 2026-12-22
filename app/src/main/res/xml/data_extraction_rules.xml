@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 起的备份与换机迁移规则，排除项同 backup_rules.xml -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/sync_settings.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/sync_settings.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

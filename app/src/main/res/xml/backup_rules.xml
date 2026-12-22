@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 及以下的备份规则。sync_settings 里有明文 WebDAV 密码和本机 device_id，不能离开本机；
+     其余数据照常备份 -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/sync_settings.preferences_pb" />
+</full-backup-content>

@@ -32,6 +32,8 @@
     <application
         android:name=".NullClassApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -66,8 +68,9 @@
 
         <!-- 系统事件对账：开机/应用更新/改时间/换时区 → 刷小组件 + 重排提醒。
              全部是 protected broadcast，exported=false 只收系统的。
-             SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED：精确闹钟授权被授予/收回
-             （B1 修复——授权后若不重排，提醒会一直留在 WorkManager 非精确路径）。 -->
+             SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED：精确闹钟授权被授予时发送
+             （授权后若不重排，提醒会一直留在 WorkManager 非精确路径）。收回授权不发广播，
+             靠精确路径保留的 WorkManager 兜底任务。 -->
         <receiver
             android:name=".notification.SystemEventReceiver"
             android:exported="false">
@@ -107,7 +110,9 @@
             </intent-filter>
             <!-- 扩展名兜底（B6）：.nullclass 未注册进系统 MIME 表，文件管理器/下载器常给
                  application/octet-stream 或不带类型，按文件后缀匹配（pathPattern 需同时声明
-                 scheme+host 才生效） -->
+                 scheme+host 才生效）。
+                 pathPattern 的 .* 停在第一个点上且不回溯，路径里每多一个点（学期名、目录名）
+                 就要多一条；这里覆盖到扩展名之前 6 个点 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -116,6 +121,12 @@
                 <data android:host="*" />
                 <data android:mimeType="*/*" />
                 <data android:pathPattern=".*\\.nullclass" />
+                <data android:pathPattern=".*\\..*\\.nullclass" />
+                <data android:pathPattern=".*\\..*\\..*\\.nullclass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.nullclass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.nullclass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.nullclass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\..*\\.nullclass" />
             </intent-filter>
         </activity>
     </application>
