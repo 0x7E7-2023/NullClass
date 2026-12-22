@@ -173,7 +173,7 @@ class CourseEditViewModelTest {
     }
 }
 
-private class FakeTermRepository(private val term: Term) : TermRepository {
+internal class FakeTermRepository(private var term: Term) : TermRepository {
     override fun observeAll(): Flow<List<Term>> = flowOf(listOf(term))
 
     override fun observeCurrent(): Flow<Term?> = flowOf(term)
@@ -184,7 +184,12 @@ private class FakeTermRepository(private val term: Term) : TermRepository {
 
     override suspend fun getPreviousTerm(): Term? = null
 
-    override suspend fun upsert(term: Term, periodTimes: List<PeriodTime>): String = term.id
+    /** 与真实仓库一致：新建的学期直接成为当前学期。 */
+    override suspend fun upsert(term: Term, periodTimes: List<PeriodTime>): String {
+        if (term.id.isNotEmpty()) return term.id
+        this.term = term.copy(id = "new")
+        return "new"
+    }
 
     override suspend fun setCurrent(termId: String) = Unit
 
@@ -195,7 +200,7 @@ private class FakeTermRepository(private val term: Term) : TermRepository {
     override suspend fun deleteTerm(termId: String) = Unit
 }
 
-private class FakeCourseRepository : CourseRepository {
+internal class FakeCourseRepository : CourseRepository {
     var schedule: List<CourseWithBlocks> = emptyList()
     val courses = mutableMapOf<String, CourseWithBlocks>()
     val upserts = mutableListOf<CourseWithBlocks>()
@@ -215,5 +220,10 @@ private class FakeCourseRepository : CourseRepository {
 
     override suspend fun clearTermCourses(termId: String): Int = 0
 
-    override suspend fun copyCoursesFromTerm(fromTermId: String, toTermId: String): Int = 0
+    val copies = mutableListOf<Pair<String, String>>()
+
+    override suspend fun copyCoursesFromTerm(fromTermId: String, toTermId: String): Int {
+        copies += fromTermId to toTermId
+        return 0
+    }
 }

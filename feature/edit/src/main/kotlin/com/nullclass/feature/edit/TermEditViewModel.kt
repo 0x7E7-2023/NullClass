@@ -18,6 +18,7 @@ import com.nullclass.core.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -52,7 +53,8 @@ data class TermEditUiState(
     val quickBreakText: String = DEFAULT_BREAK_MINUTES.toString(),
     /** 快速设定的就地提示（时间改不动时的原因），比弹窗更贴着手上的操作。 */
     val quickNotice: UiText? = null,
-    /** 存在上学期时显示「复制课程」。 */
+    /** 新建时可复制课程的来源学期；进页面时定下，界面显示和实际复制用同一个。 */
+    val previousTermId: String? = null,
     val previousTermName: String? = null,
     val copyFromPrevious: Boolean = false,
     /** 已有学期的课程数，清空按钮用。 */
@@ -128,9 +130,11 @@ class TermEditViewModel @Inject constructor(
                     quickBreakText = DEFAULT_BREAK_MINUTES.toString(),
                 )
             }
-            // 是否有上学期可复制
-            termRepository.getPreviousTerm()?.let { prev ->
-                _state.update { it.copy(previousTermName = prev.name) }
+            // 复制来源：当前学期，没有则取开学日最晚的。必须现在就定：保存时新学期会变成当前
+            val source = termRepository.getCurrent()
+                ?: termRepository.observeAll().first().maxByOrNull { it.firstDayEpochDay }
+            source?.let { prev ->
+                _state.update { it.copy(previousTermId = prev.id, previousTermName = prev.name) }
             }
         }
     }
@@ -357,10 +361,8 @@ class TermEditViewModel @Inject constructor(
                     totalWeeks = s.totalWeeks,
                 )
                 val newTermId = termRepository.upsert(term, parsed)
-                if (s.isNew && s.copyFromPrevious && s.previousTermName != null) {
-                    termRepository.getPreviousTerm()?.let { prev ->
-                        courseRepository.copyCoursesFromTerm(prev.id, newTermId)
-                    }
+                if (s.isNew && s.copyFromPrevious && s.previousTermId != null) {
+                    courseRepository.copyCoursesFromTerm(s.previousTermId, newTermId)
                 }
                 onSaved()
             } catch (e: IllegalArgumentException) {

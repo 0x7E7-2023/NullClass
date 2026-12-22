@@ -1,6 +1,13 @@
 package com.nullclass.feature.edit
 
 import com.nullclass.core.model.MINUTES_PER_DAY
+import androidx.lifecycle.SavedStateHandle
+import com.nullclass.core.model.Term
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -11,7 +18,28 @@ import kotlin.test.assertNull
  * 这里有两条独立的校验路径：快速设定写回的文本、保存时的解析。两边对「什么算合法」必须一致，
  * 否则会出现「套用成功、保存永远过不了」的死角（`24:00` 就是这么栽的）。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TermEditViewModelTest {
+
+    @Test
+    fun `只有一个学期时也能复制，且复制的就是界面显示的那个`() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val courses = FakeCourseRepository()
+            val vm = TermEditViewModel(
+                SavedStateHandle(),
+                FakeTermRepository(Term(id = "a", name = "学期 A", firstDayEpochDay = 0, totalWeeks = 20)),
+                courses,
+            )
+            assertEquals("学期 A", vm.state.value.previousTermName)
+            vm.setName("学期 B")
+            vm.setCopyFromPrevious(true)
+            vm.save {}
+            assertEquals(listOf("a" to "new"), courses.copies)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test
     fun `分钟数与文本能往返`() {
