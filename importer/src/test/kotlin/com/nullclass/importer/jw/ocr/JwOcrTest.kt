@@ -185,6 +185,18 @@ class JwOcrTest {
     }
 
     @Test
+    fun `单数周写法与分隔符隔开的单双周仍认得`() {
+        listOf(
+            "1-16周(单数周)", "1-16周 单数周", "1-16(单数周)", "单数周 1-16周", "1-16周/单周", "1-16周;单周",
+            "1-16周、单周", "[1-16周]单周", "1-16周（单周上课）", "(1-16周)/单周",
+        ).forEach { assertEquals(listOf("ODD"), JwCourseTextParser.parseWeekSpecs(it).map { s -> s.weekType }, it) }
+        assertEquals(
+            listOf("ALL", "EVEN"),
+            JwCourseTextParser.parseWeekSpecs("1-8周、双数周9-16周").map { it.weekType },
+        )
+    }
+
+    @Test
     fun `单双周只认紧贴周次的标记`() {
         fun types(text: String) = JwCourseTextParser.parseWeekSpecs(text).map { it.weekType }
         listOf("1-16周(单)", "1-16周（单周）", "1-16周[单]", "1-16单周", "1-16周单", "1-16(单周)", "1-16(单)周",

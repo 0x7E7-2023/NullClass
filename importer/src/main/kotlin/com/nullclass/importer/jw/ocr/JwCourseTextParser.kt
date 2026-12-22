@@ -18,18 +18,18 @@ object JwCourseTextParser {
     private val WEEK_ITEM = Regex("^(\\d{1,2})(?:\\s*[-—~至]\\s*(\\d{1,2}))?$")
 
     /** 括号里的单双标记：「(单)」「[双周]」。「(单双周)」两个都写等于每周，不在此列。 */
-    private const val BRACKETED = "[(（\\[【{]\\s*([单双])\\s*周?\\s*[)）\\]】}]"
+    private const val BRACKETED = "[(（\\[【{]\\s*([单双])\\s*周?\\s*(?:上课)?\\s*[)）\\]】}]"
 
     /** 后面紧接着另一个周次表达式（数字带「周」）；只跟节次数字的不算。 */
     private const val NOT_NEXT_EXPR = "(?!\\s*第?\\s*\\d[0-9,，、\\-—~至\\s]*周)"
 
     /**
-     * 紧跟在「周」后面的单双标记。裸写的「单/双」后面不能再接文字（「单片机室」「双创楼」不是标记）；
-     * 逗号后只认不带数字的「单周/双周」——带括号或后接周次的属于下一段。
+     * 紧跟在「周」（或它的右括号）后面的单双标记。裸写的「单/双」后面不能再接文字（「单片机室」「双创楼」不是标记）；
+     * 逗号、斜杠等分隔符后只认「单周/双周」或带括号的标记，后接周次的属于下一段。
      */
     private val MARK_AFTER_WEEK = Regex(
-        "^\\s*(?:[|｜]\\s*)?(?:$BRACKETED|([单双])(?:周$NOT_NEXT_EXPR|(?!\\p{L})))" +
-            "|^\\s*[,，]\\s*(?:$BRACKETED|([单双])周)$NOT_NEXT_EXPR",
+        "^\\s*(?:[|｜)）\\]】}]\\s*)?(?:$BRACKETED|([单双])(?:周$NOT_NEXT_EXPR|(?!\\p{L})))" +
+            "|^\\s*(?:[)）\\]】}]\\s*)?[,，、/／;；]\\s*(?:$BRACKETED|([单双])周)$NOT_NEXT_EXPR",
     )
 
     /** 写在周次表达式前面的单双标记：「(单)1-8周」「单周 1-16周」。 */
@@ -67,6 +67,7 @@ object JwCourseTextParser {
         var text = raw?.trim().orEmpty()
         // 必须出现「周」：否则教室号会被当成周次范围——"教1-101" 里的数字段正好是合法周次的形状
         if (text.isEmpty() || !text.contains('周')) return emptyList()
+        text = text.replace("单数周", "单周").replace("双数周", "双周")
         text = MARK_AFTER_RANGE.replace(text) { "${it.groupValues[1]}${it.groupValues[2]}周" }
         val specs = mutableListOf<WeekSpec>()
         var cursor = 0
