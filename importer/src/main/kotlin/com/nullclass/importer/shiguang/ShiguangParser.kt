@@ -64,7 +64,7 @@ object ShiguangParser {
      * 一天最多认多少节。上游没有这个上限，而作息表要补齐到最大节次
      * ——一条 `startSection: 99999` 就能让我们造出几万条节次记录，这里先卡住。
      */
-    private const val MAX_PERIOD_INDEX = 60
+    internal const val MAX_PERIOD_INDEX = 60
 
     /** 作息表第 1 节就缺失时的起点（08:00）。 */
     private const val FIRST_PERIOD_START = 8 * 60
@@ -560,7 +560,7 @@ object ShiguangParser {
      * 所以每个缺口只在**它前一节的结束**与**它后一节的开始**之间铺，铺不下就均分，
      * 保证时间随节次单调不减，且满足 PeriodTime 的硬约束（0 ≤ start < end ≤ 1440）。
      */
-    private fun extendPeriods(
+    internal fun extendPeriods(
         periods: List<PeriodTimeDto>,
         maxPeriod: Int,
         classDuration: Int,

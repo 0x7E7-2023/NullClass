@@ -230,4 +230,79 @@ class WakeUpParserTest {
         assertEquals(12, doc.periodTimes.size)
         assertEquals(2, doc.formatVersion)
     }
+
+    private fun realExport(
+        periods: String = """[{"node":1,"startTime":"08:00","endTime":"08:45"}]""",
+        table: String = """{"tableName":"大三上","nodes":20,"startDate":"2020-9-7","maxWeek":18}""",
+        detail: String = """[{"id":1,"day":1,"startNode":1,"step":2,"startWeek":1,"endWeek":18}]""",
+    ): String = listOf(
+        """{"id":1,"name":"默认","sameLen":true,"courseLen":45}""",
+        periods,
+        table,
+        """[{"id":1,"courseName":"课","color":"#FFEF5350"}]""",
+        detail,
+    ).joinToString("\n")
+
+    @Test
+    fun `真实导出 - 学期名、不补零开学日、总周数与时间戳`() {
+        val result = WakeUpParser.parse(
+            realExport(periods = """[{"node":1,"startTime":"08:00","endTime":"08:45"},{"node":2,"startTime":"08:55","endTime":"09:40"}]"""),
+            now = 1234L,
+        )
+        assertEquals("大三上", result.term.name)
+        assertEquals(LocalDate.of(2020, 9, 7).toEpochDay(), result.term.firstDayEpochDay)
+        assertEquals(18, result.term.totalWeeks)
+        assertEquals(1234L, result.term.updatedAt)
+        assertTrue(result.periodTimes.all { it.updatedAt == 1234L })
+        assertTrue(result.blocks.all { it.updatedAt == 1234L })
+        assertTrue(result.warnings.isEmpty(), "作息表对象不该触发提示：${result.warnings}")
+    }
+
+    @Test
+    fun `占位节次静默丢弃，非法节次丢弃并提示`() {
+        val result = WakeUpParser.parse(
+            realExport(
+                periods = """[{"node":1,"startTime":"08:00","endTime":"08:45"},{"node":2,"startTime":"08:55","endTime":"09:40"},""" +
+                    """{"node":3,"startTime":"00:00","endTime":"00:00"},{"node":0,"startTime":"07:00","endTime":"07:45"},""" +
+                    """{"node":4,"startTime":"11:00","endTime":"10:00"}]""",
+            ),
+        )
+        assertEquals(listOf(1, 2), result.periodTimes.map { it.periodIndex })
+        assertEquals(2, result.warnings.count { it.notice == ImportNotice.WAKEUP_PERIOD_ROW_INVALID })
+    }
+
+    @Test
+    fun `课程用到被丢掉的节次 - 补齐节次时间`() {
+        val result = WakeUpParser.parse(
+            realExport(
+                periods = """[{"node":1,"startTime":"08:00","endTime":"08:45"},{"node":2,"startTime":"00:00","endTime":"00:00"}]""",
+                detail = """[{"id":1,"day":1,"startNode":3,"step":2,"startWeek":1,"endWeek":18}]""",
+            ),
+        )
+        assertEquals(listOf(1, 2, 3, 4), result.periodTimes.map { it.periodIndex })
+        assertTrue(result.periodTimes.all { it.startMinuteOfDay < it.endMinuteOfDay })
+        assertTrue(result.warnings.has(ImportNotice.SHIGUANG_PERIODS_EXTENDED))
+    }
+
+    @Test
+    fun `节次表全是占位行 - 走默认模板`() {
+        val result = WakeUpParser.parse(realExport(periods = """[{"node":1,"startTime":"00:00","endTime":"00:00"}]"""))
+        assertEquals(20, result.periodTimes.size) // nodes=20
+        assertTrue(result.warnings.has(ImportNotice.WAKEUP_NO_PERIOD_TABLE))
+    }
+
+    @Test
+    fun `极端数值与错误类型 - 不崩溃也不无限分配`() {
+        val result = WakeUpParser.parse(
+            realExport(
+                periods = """[{"node":{},"startTime":[],"endTime":"08:45"},{"node":999999999,"startTime":"08:00","endTime":"08:45"}]""",
+                table = """{"tableName":[],"nodes":1000000000,"startDate":{},"maxWeek":[]}""",
+                detail = """[{"id":1,"day":1,"startNode":2,"step":2147483647},{"id":{},"day":1,"startNode":1},{"id":1,"day":1,"startNode":2147483647,"step":2}]""",
+            ),
+            today = LocalDate.of(2026, 9, 9),
+        )
+        assertEquals(LocalDate.of(2026, 9, 7).toEpochDay(), result.term.firstDayEpochDay)
+        assertEquals(2, result.blocks.single().endPeriod)
+        assertTrue(result.periodTimes.size <= 60)
+    }
 }

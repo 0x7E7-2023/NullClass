@@ -1,16 +1,16 @@
 # WakeUp 课表样本文件说明
 
-`wakeup_schedule_sample.wakeup_schedule` 是手工构造的 `.wakeup_schedule` 格式样本（结构经开源解析器
-[Xtao-Labs/WakeUp2XiaoAi](https://github.com/Xtao-Labs/WakeUp2XiaoAi) 的 models 核实，字段与真实
-WakeUp 备份一致；行 0-2 的具体内容为合理推测，**解析器不得依赖行号**）。
+`wakeup_schedule_sample.wakeup_schedule` 是手工构造的 `.wakeup_schedule` 格式样本。行结构与字段名对照
+WakeUp 课程表开源版源码（`ScheduleViewModel.exportData` 与各 `bean`）核实，现行闭源版未核对；
+**解析器不得依赖行号**。
 
 ## 文件结构（逐行 JSON，每行一个独立 JSON 文档）
 
 | 行 | 内容 | 说明 |
 |---|---|---|
-| 0 | `"3"` | 版本号（字符串数字） |
-| 1 | 学期设置对象 | courseTableName/startTime/nodesPerDay/maxWeek 等 UI 设置 |
-| 2 | 节次时间数组 | `[{node, startTime, endTime}, ...]`，node 从 1 开始 |
+| 0 | 作息表对象（TimeTableBean） | `{id, name, sameLen, courseLen}`，导入用不到 |
+| 1 | 节次时间数组 | `[{node, startTime, endTime}, ...]`，node 从 1 开始；未设置的节次是 `00:00`-`00:00` |
+| 2 | 学期设置对象（TableBean） | `tableName`/`startDate`/`maxWeek`/`nodes` 等 |
 | 3 | **CourseInfo 数组** | `[{id, color, courseName}]` —— 课名与颜色的"课程表" |
 | 4 | **Course 数组** | `[{id, day, startWeek, endWeek, startNode, step, room, teacher, type?}]` —— 时间安排 |
 
@@ -42,16 +42,17 @@ WakeUp 备份一致；行 0-2 的具体内容为合理推测，**解析器不得
 | 大学物理(一) | **周日** 9-10 节 C303 双周 **3-18** | day=7 + 晚上节次 + 双端偏移 |
 | 形势与政策 | 周四 11-12 节 D404 每周 **1-8** | 短周期课 + 深夜节次 |
 
-学期信息：`startTime=2026-09-07`（周一）、`maxWeek=20`、`nodesPerDay=12`。
+学期信息：`tableName=2026-2027-1`、`startDate=2026-9-7`（周一，可能不补零）、`maxWeek=20`、`nodes=12`。
 
-## 给解析器实现者（M4 T4）的注意点
+## 给解析器实现者的注意点
 
 1. **不得依赖行号**：逐行 `readLine` → 尝试 `Json.parseToJsonElement`，按内容特征分类——
-   数组元素含 `courseName` → CourseInfo 行；含 `startNode` → Course 行；元素含 `node`+`startTime` → 节次时间行
+   数组元素含 `courseName` → CourseInfo 行；含 `startNode` → Course 行；元素含 `node`+`startTime` → 节次时间行；
+   对象含 `tableName`（旧键名 `courseTableName`）→ 学期设置
 2. **type 缺失防御**：默认每周
 3. **颜色映射**：去 alpha 取 RGB，与空课 12 色板做欧氏最近匹配
-4. 节次时间行（行 2）如果存在，**优先用它**生成 period_times（比 DefaultPeriodTimes 准）；
-   不存在再退化到默认模板（节数取 `max(nodesPerDay, max(startNode+step-1))`）
-5. 学期行（行 1）的 `startTime` 是 `yyyy-MM-dd`；不是周一时**回退到所在周的周一**（与空课模型对齐）
+4. 节次时间行**优先用它**生成 period_times；`00:00`-`00:00` 占位行丢弃，课程用到而表里没有的节次按
+   45 分钟课、10 分钟课间补齐；一行可用的都没有才退化到默认模板（节数取 `max(nodes, max(startNode+step-1))`）
+5. `startDate` 按 `yyyy-M-d` 解析（旧键名 `startTime`）；不是周一时**回退到所在周的周一**（与空课模型对齐）
 6. WakeUp 的 Course 行**没有独立 UUID**——导入时给每条 Course 生成新 UUID 作 blockId，
    同 id 的多条 Course 行归并到同一个新 Course（课名取 CourseInfo）
