@@ -78,6 +78,9 @@ data class TransferUiState(
     val qrPayload: String? = null,
 )
 
+/** 导入文件的体积上限：远高于真实备份（通常几百 KB），又不至于读爆内存。 */
+private const val MAX_IMPORT_BYTES = 16 * 1024 * 1024
+
 @HiltViewModel
 class TransferViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -118,7 +121,8 @@ class TransferViewModel @Inject constructor(
             _state.update { it.copy(section = TransferSection.BACKUP, busy = true, message = null) }
             try {
                 withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openOutputStream(uri)?.use { out ->
+                    // "wt"：默认的 "w" 是否截断由对方决定，覆盖较长的旧备份会留下尾巴
+                    appContext.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                         out.write(NullClassCodec.encode(codec.dump(deviceId = null)).toByteArray(Charsets.UTF_8))
                     } ?: throw CannotOpenTargetException()
                 }
@@ -151,7 +155,7 @@ class TransferViewModel @Inject constructor(
             try {
                 val result = withContext(Dispatchers.IO) { buildCurrentTermIcs() }
                 withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openOutputStream(uri)?.use { out ->
+                    appContext.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                         out.write(result.content.toByteArray(Charsets.UTF_8))
                     } ?: throw CannotOpenTargetException()
                 }
@@ -400,14 +404,8 @@ class TransferViewModel @Inject constructor(
                         ),
                     )
                 }
-            } catch (e: ScheduleFileException) {
-                _state.update {
-                    it.copy(
-                        section = TransferSection.WAKEUP,
-                        message = e.importIssueToUiText(),
-                        messageIsError = true,
-                    )
-                }
+            } catch (e: Exception) {
+                showParseError(e, TransferSection.WAKEUP)
             }
         }
     }
@@ -462,34 +460,44 @@ class TransferViewModel @Inject constructor(
                     ),
                 )
             }
-        } catch (e: ScheduleFileException) {
-            _state.update {
-                it.copy(section = section, message = e.importIssueToUiText(), messageIsError = true)
-            }
+        } catch (e: Exception) {
+            showParseError(e, section)
         }
+    }
+
+    /** 第三方文件什么都可能有：解析层漏掉的异常也只能变成提示，不能带崩应用。 */
+    private fun showParseError(e: Exception, section: TransferSection) {
+        val message = if (e is ScheduleFileException) {
+            e.importIssueToUiText()
+        } else {
+            UiText.Res(
+                R.string.settings_transfer_parse_failed,
+                e.throwableToUiText(CoreR.string.common_unknown_error),
+            )
+        }
+        _state.update { it.copy(section = section, busy = false, message = message, messageIsError = true) }
     }
 
     /** 读取 SAF 文件内容；失败时直接写进 state 并返回 null（调用方 return）。 */
     private suspend fun readTextOrFail(uri: Uri, section: TransferSection): String? = try {
         withContext(Dispatchers.IO) {
-            appContext.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+            appContext.contentResolver.openInputStream(uri)?.use { it.readCapped(MAX_IMPORT_BYTES).toString(Charsets.UTF_8) }
                 ?: throw CannotReadFileException()
         }
     } catch (e: Exception) {
-        val reason = if (e is CannotReadFileException) {
-            UiText.Res(R.string.settings_transfer_cannot_read_file)
-        } else {
-            UiText.Dynamic(e.message ?: e.javaClass.simpleName)
+        val message = when (e) {
+            is CannotReadFileException -> UiText.Res(R.string.settings_transfer_cannot_read_file)
+            is UiTextException -> e.text
+            else -> UiText.Res(
+                R.string.settings_transfer_read_failed,
+                UiText.Dynamic(e.message ?: e.javaClass.simpleName),
+            )
         }
         _state.update {
             it.copy(
                 section = section,
                 busy = false,
-                message = if (e is CannotReadFileException) {
-                    reason
-                } else {
-                    UiText.Res(R.string.settings_transfer_read_failed, reason)
-                },
+                message = message,
                 messageIsError = true,
             )
         }

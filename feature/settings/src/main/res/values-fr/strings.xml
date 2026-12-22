@@ -380,6 +380,7 @@
     </plurals>
     <string name="settings_transfer_import_up_to_date">Vos données sont déjà à jour.</string>
     <string name="settings_transfer_cannot_read_file">Impossible de lire le fichier.</string>
+    <string name="settings_file_too_large">Le fichier est trop volumineux (plus de %1$d&#160;Mo). Vérifiez que vous avez choisi le bon.</string>
     <string name="settings_transfer_wakeup_generic">emploi du temps</string>
     <string name="settings_transfer_shiguang_generic">fichier exporté</string>
     <string name="settings_transfer_import_failed">Échec de l’import&#160;: %1$s</string>

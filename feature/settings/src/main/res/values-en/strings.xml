@@ -360,6 +360,7 @@
     </plurals>
     <string name="settings_transfer_import_up_to_date">Your data is already up to date.</string>
     <string name="settings_transfer_cannot_read_file">Couldn’t read the file.</string>
+    <string name="settings_file_too_large">The file is too large (over %1$d MB). Check that you picked the right one.</string>
     <string name="settings_transfer_wakeup_generic">timetable</string>
     <string name="settings_transfer_shiguang_generic">export file</string>
     <string name="settings_transfer_import_failed">Import failed: %1$s</string>

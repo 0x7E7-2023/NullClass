@@ -343,6 +343,7 @@
     </plurals>
     <string name="settings_transfer_import_up_to_date">本機資料已是最新，無需更新。</string>
     <string name="settings_transfer_cannot_read_file">無法讀取檔案。</string>
+    <string name="settings_file_too_large">檔案過大（超過 %1$d MB），請確認選對了檔案。</string>
     <string name="settings_transfer_wakeup_generic">課表</string>
     <string name="settings_transfer_shiguang_generic">匯出檔案</string>
     <string name="settings_transfer_import_failed">匯入失敗：%1$s</string>

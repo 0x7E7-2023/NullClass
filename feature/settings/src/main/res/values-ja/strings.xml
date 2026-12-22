@@ -342,6 +342,7 @@
     </plurals>
     <string name="settings_transfer_import_up_to_date">この端末のデータはすでに最新です。</string>
     <string name="settings_transfer_cannot_read_file">ファイルを読み込めません。</string>
+    <string name="settings_file_too_large">ファイルが大きすぎます（%1$d MB を超えています）。正しいファイルか確認してください。</string>
     <string name="settings_transfer_wakeup_generic">時間割</string>
     <string name="settings_transfer_shiguang_generic">エクスポートファイル</string>
     <string name="settings_transfer_import_failed">インポートできませんでした：%1$s</string>

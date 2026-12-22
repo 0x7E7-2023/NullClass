@@ -341,6 +341,7 @@
     </plurals>
     <string name="settings_transfer_import_up_to_date">이 기기의 데이터가 이미 최신 상태입니다.</string>
     <string name="settings_transfer_cannot_read_file">파일을 읽을 수 없습니다.</string>
+    <string name="settings_file_too_large">파일이 너무 큽니다(%1$d MB 초과). 올바른 파일인지 확인하세요.</string>
     <string name="settings_transfer_wakeup_generic">시간표</string>
     <string name="settings_transfer_shiguang_generic">내보내기 파일</string>
     <string name="settings_transfer_import_failed">가져오지 못했습니다: %1$s</string>

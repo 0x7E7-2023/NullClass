@@ -1,6 +1,7 @@
 package com.nullclass.feature.settings.jw
 
 import com.nullclass.feature.settings.R
+import com.nullclass.feature.settings.transfer.readCapped
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -52,6 +53,9 @@ data class JwUiState(
     val autoExtract: Boolean = true,
     val profileName: String? = null,
 )
+
+/** 压缩包本身的上限：解压后限 [JwPackageReader.MAX_TOTAL_BYTES]，留一倍给 zip 头与被忽略的条目。 */
+private const val MAX_ZIP_BYTES = 2 * JwPackageReader.MAX_TOTAL_BYTES
 
 /** SAF 源读不出内容。 */
 private class CannotReadAdapterFileException :
@@ -130,7 +134,7 @@ class JwImportViewModel @Inject constructor(
             _state.update { it.copy(busy = true, message = null) }
             try {
                 val bytes = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    context.contentResolver.openInputStream(uri)?.use { it.readCapped(MAX_ZIP_BYTES) }
                         ?: throw CannotReadAdapterFileException()
                 }
                 val pkg = withContext(Dispatchers.Default) {
