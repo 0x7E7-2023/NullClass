@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +18,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.core.os.BundleCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -76,7 +78,21 @@ class MainActivity : ComponentActivity() {
             }
         }
         maybeRequestNotificationPermission()
-        handleImportIntent(intent)
+        // 重建（旋转、进程被回收后恢复）和从最近任务重新拉起时，系统给的还是原始启动 Intent，
+        // 里面的文件早已交给 PendingImport，不能重放。
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null) {
+            if (!fromHistory) handleImportIntent(intent)
+        } else if (PendingImport.uri.value == null) {
+            // 还没被导入页取走就被回收了进程（如停在首启引导上）：接着处理
+            PendingImport.uri.value =
+                BundleCompat.getParcelable(savedInstanceState, KEY_PENDING_IMPORT, Uri::class.java)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable(KEY_PENDING_IMPORT, PendingImport.uri.value)
     }
 
     /**
@@ -125,11 +141,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * 系统「用其他应用打开」.nullclass → 交给 TransferScreen 预览。
-     * 只处理一次（B5）：重建（旋转/进程恢复）时 getIntent() 复用同一 Intent 实例，
-     * 消费后清掉 data 防止重复弹预览；onNewIntent 每次是新 Intent 实例，不受影响。
+     * 只在全新启动和 [onNewIntent] 时调用，重建不重放（见 [onCreate]）。
      */
     private fun handleImportIntent(intent: Intent?) {
-        // 小组件点进来：交给 AppNavHost 跳周课表。消费后改回 MAIN，重建时不重复跳
+        // 小组件点进来：交给 AppNavHost 跳周课表。消费后改回 MAIN
         if (intent?.action == OpenAppAction.ACTION_OPEN_SCHEDULE) {
             PendingScheduleJump.requested.value = true
             intent.setAction(Intent.ACTION_MAIN)
@@ -145,6 +160,10 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleImportIntent(intent)
+    }
+
+    private companion object {
+        const val KEY_PENDING_IMPORT = "pendingImport"
     }
 }
 
