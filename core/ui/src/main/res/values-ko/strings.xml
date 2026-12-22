@@ -105,6 +105,7 @@
 
     <!-- DataError -->
     <string name="error_data_course_not_found">해당 강의가 더 이상 존재하지 않습니다. 다시 선택하세요.</string>
+    <string name="error_data_exam_deleted">삭제된 시험이므로 저장할 수 없습니다.</string>
     <string name="error_data_no_timetable">사용할 수 있는 시간표가 없습니다. 먼저 시간표를 만드세요.</string>
     <string name="error_data_timetable_name_empty">시간표 이름을 입력하세요.</string>
 

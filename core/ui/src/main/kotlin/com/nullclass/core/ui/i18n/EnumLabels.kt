@@ -75,6 +75,7 @@ fun AppLanguage.label(): String = stringResource(labelRes)
 val DataError.messageRes: Int
     get() = when (this) {
         DataError.COURSE_NOT_FOUND -> R.string.error_data_course_not_found
+        DataError.EXAM_DELETED -> R.string.error_data_exam_deleted
         DataError.NO_TIMETABLE -> R.string.error_data_no_timetable
         DataError.TIMETABLE_NAME_EMPTY -> R.string.error_data_timetable_name_empty
     }

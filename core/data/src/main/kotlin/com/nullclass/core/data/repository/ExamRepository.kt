@@ -61,8 +61,10 @@ class ExamRepositoryImpl @Inject constructor(
         if (course == null || course.deletedAt != null) throw DataException(DataError.COURSE_NOT_FOUND)
         val now = System.currentTimeMillis()
         val examId = exam.id.ifEmpty { UUID.randomUUID().toString() }
-        val existing = examDao.getById(examId)
         db.withTransaction {
+            val existing = examDao.getById(examId)
+            // 已删除的考试不能靠保存旧表单复活（宽屏下删掉正在编辑的那场，右栏表单还开着）
+            if (existing?.deletedAt != null) throw DataException(DataError.EXAM_DELETED)
             examDao.upsert(
                 exam.copy(id = examId).toEntity(
                     createdAt = existing?.createdAt ?: now,

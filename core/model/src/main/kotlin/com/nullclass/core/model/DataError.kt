@@ -12,6 +12,9 @@ enum class DataError {
     /** 考试指向的课程已不存在。 */
     COURSE_NOT_FOUND,
 
+    /** 要保存的考试已经被删除。 */
+    EXAM_DELETED,
+
     /** 没有可容纳学期的课表（新装应用应先创建课表）。 */
     NO_TIMETABLE,
 

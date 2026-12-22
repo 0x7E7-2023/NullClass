@@ -115,6 +115,7 @@
 
     <!-- 資料層錯誤（DataError） -->
     <string name="error_data_course_not_found">所屬課程已不存在，請重新選擇。</string>
+    <string name="error_data_exam_deleted">這場考試已刪除，無法儲存。</string>
     <string name="error_data_no_timetable">沒有可用的課表，請先建立課表。</string>
     <string name="error_data_timetable_name_empty">請填寫課表名稱。</string>
 

@@ -110,6 +110,7 @@
 
     <!-- DataError -->
     <string name="error_data_course_not_found">The course no longer exists. Please choose another one.</string>
+    <string name="error_data_exam_deleted">This exam has been deleted and can’t be saved.</string>
     <string name="error_data_no_timetable">No timetable available. Please create a timetable first.</string>
     <string name="error_data_timetable_name_empty">Please enter a timetable name.</string>
 

@@ -116,6 +116,7 @@
 
     <!-- DataError -->
     <string name="error_data_course_not_found">Ce cours n’existe plus. Veuillez en choisir un autre.</string>
+    <string name="error_data_exam_deleted">Cet examen a été supprimé et ne peut pas être enregistré.</string>
     <string name="error_data_no_timetable">Aucun emploi du temps disponible. Veuillez d’abord en créer un.</string>
     <string name="error_data_timetable_name_empty">Veuillez saisir le nom de l’emploi du temps.</string>
 

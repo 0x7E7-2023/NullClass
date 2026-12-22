@@ -110,6 +110,7 @@
 
     <!-- DataError -->
     <string name="error_data_course_not_found">対象の授業はすでに存在しません。もう一度選択してください。</string>
+    <string name="error_data_exam_deleted">この試験は削除されているため、保存できません。</string>
     <string name="error_data_no_timetable">利用できる時間割がありません。先に時間割を作成してください。</string>
     <string name="error_data_timetable_name_empty">時間割名を入力してください。</string>
 

@@ -124,6 +124,7 @@
 
     <!-- 数据层错误（DataError）。任何模块捕获到 DataException 都用这组文案。 -->
     <string name="error_data_course_not_found">所属课程已不存在，请重新选择。</string>
+    <string name="error_data_exam_deleted">这场考试已删除，无法保存。</string>
     <string name="error_data_no_timetable">没有可用的课表，请先创建课表。</string>
     <string name="error_data_timetable_name_empty">请填写课表名称。</string>
 

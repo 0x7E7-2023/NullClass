@@ -48,9 +48,9 @@ internal abstract class HttpHolidaySource(private val client: OkHttpClient) : Ho
         } ?: return@withContext null
         response.use {
             if (!it.isSuccessful) return@withContext null
-            val body = it.body?.string() ?: return@withContext null
             try {
-                parse(body, year)
+                // 读响应体也会超时或断连，必须一起收敛
+                parse(it.body?.string() ?: return@withContext null, year)
             } catch (e: Exception) {
                 null
             }
