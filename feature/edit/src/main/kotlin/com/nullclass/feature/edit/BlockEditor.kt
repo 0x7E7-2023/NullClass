@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,7 +119,7 @@ fun BlockEditor(
                 NumberStepper(
                     label = stringResource(R.string.edit_block_week_prefix),
                     value = block.startWeek,
-                    range = 1..block.endWeek,
+                    range = startRange(block.endWeek, totalWeeks),
                     onChange = { onUpdate(block.copy(startWeek = it)) },
                 )
                 Text(
@@ -128,8 +129,8 @@ fun BlockEditor(
                 NumberStepper(
                     label = "",
                     value = block.endWeek,
-                    range = block.startWeek..totalWeeks,
-                    onChange = { onUpdate(block.copy(endWeek = it)) },
+                    range = endRange(block.startWeek, totalWeeks),
+                    onChange = { onUpdate(block.copy(startWeek = minOf(block.startWeek, it), endWeek = it)) },
                 )
                 Text(
                     stringResource(R.string.edit_block_week_suffix),
@@ -238,7 +239,7 @@ private fun PeriodPicker(
                 NumberStepper(
                     label = stringResource(R.string.edit_block_period_prefix),
                     value = block.startPeriod,
-                    range = 1..block.endPeriod,
+                    range = startRange(block.endPeriod, totalPeriods),
                     onChange = { onUpdate(block.copy(startPeriod = it)) },
                 )
                 Text(
@@ -248,8 +249,8 @@ private fun PeriodPicker(
                 NumberStepper(
                     label = "",
                     value = block.endPeriod,
-                    range = block.startPeriod..totalPeriods,
-                    onChange = { onUpdate(block.copy(endPeriod = it)) },
+                    range = endRange(block.startPeriod, totalPeriods),
+                    onChange = { onUpdate(block.copy(startPeriod = minOf(block.startPeriod, it), endPeriod = it)) },
                 )
                 Text(
                     stringResource(R.string.edit_block_period_suffix),
@@ -273,6 +274,13 @@ private fun PeriodPicker(
         )
     }
 }
+
+// 学期周数或节次数缩小后，旧课块会整段落在上限之外：两端都按上限收口，否则区间颠倒
+/** 起点（周/节）可选范围。 */
+internal fun startRange(end: Int, total: Int): IntRange = 1..minOf(end, total)
+
+/** 终点可选范围；起点本身越界时下界退到上限，调终点时起点一起收回。 */
+internal fun endRange(start: Int, total: Int): IntRange = minOf(start, total)..total
 
 /** 紧凑数字步进器：[−] 值 [+]，范围外禁用（核心图标集无 Remove，用文本符号）。 */
 @Composable
@@ -324,8 +332,10 @@ internal fun ColorPalettePicker(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    Row(
+    // 一行放不下 12 个色块（手机竖屏约 428dp 对 328dp），换行显示
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         CoursePalette.forEachIndexed { index, color ->
